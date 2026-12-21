@@ -1,0 +1,13 @@
+.pio/
+.vscode/
+__pycache__/
+*.pyc
+test/build/
+test/py/__pycache__/
+tools/__pycache__/
+host/openocd/build/
+host/openocd/work/
+*.o
+*.exe
+*.elf
+*.hex
