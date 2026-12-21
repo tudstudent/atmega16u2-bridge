@@ -34,9 +34,9 @@ tests, benchmark evidence and docs.
 
 | WS | Scope | Status |
 |----|-------|--------|
-| WS0 | Seed firmware prototype built in MSP430Prog worktree `atmega16u2` (branch `feature/atmega16u2`) | in progress (subagent) |
-| WS1 | Import prototype here; refactor to board profiles; finalize firmware | pending |
-| WS2 | Build + flash/update tooling (avrdude/AVRISP mkII, DFU, manifest, recovery) | pending |
+| WS0 | Seed firmware prototype built in MSP430Prog worktree `atmega16u2` | done (`915b7b3`, `477befc`) |
+| WS1 | Import prototype here; refactor to board profiles; finalize firmware | done (`4e87df3`); future board-profile extensions pending |
+| WS2 | Build + flash/update tooling (avrdude/AVRISP mkII, DFU, manifest, recovery) | done (`c3c1aad`, merged `5ed74e7`; 206 tests + 12/12 self-test) |
 | WS3 | Benchmarks (stock vs custom throughput/latency) + fast 2560-side UART driver notes | pending |
 | WS4 | Docs, hardware notes, independent audits via DeepSeek subagents | pending |
 

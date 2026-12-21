@@ -57,9 +57,10 @@ frame scheduling) and 16U2 SRAM (512 B) are the real ceilings.
   5874 / 16384 bytes flash (application limit 12288 B so the 4 KiB DFU
   bootloader at 0x3000-0x3FFF stays untouched), static RAM 373 / 512 B.
   Host tests: 4229 checks, 0 failures.
-- `host/` update tooling (AVRISP mkII / avrdude backup-flash-verify-restore,
-  DFU helper, manifests) is being added by the `feature/update-tools`
-  workstream.
+- `host/update16u2.py` (merged `feature/update-tools`): AVRISP mkII /
+  avrdude backup-flash-verify-restore, fuse safety, manifests and a DFU
+  path. 206 host tests, 12/12 self-test checks. Bench guide:
+  `docs/updating-16u2.md`.
 - Hardware validation on a real Mega 2560 R3 is pending; see
   `docs/hardware/atmega16u2_reflash.md`.
 - MSP430Prog's ATmega2560 firmware defaults to
@@ -71,8 +72,8 @@ frame scheduling) and 16U2 SRAM (512 B) are the real ceilings.
 ```
 firmware/        ATmega16U2 USB CDC <-> USART1 bridge source, Makefile, size guard
 host-tests/      native tests for the USB/CDC/mode-selector/ring-buffer logic
-host/            flash/update/DFU tooling (feature/update-tools workstream)
-docs/            flashing/recovery bench guide, results
+host/            update16u2.py (AVRISP mkII/avrdude + DFU) and its tests
+docs/            flashing/recovery bench guides (docs/updating-16u2.md, docs/hardware/)
 BRIDGE_FIRMWARE.md  firmware design, USB descriptor and mode-selector reference
 ```
 

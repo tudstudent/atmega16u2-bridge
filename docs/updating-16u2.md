@@ -411,11 +411,13 @@ avrdude output is kept for diagnosis; `restore` refuses such a backup.
 
 ## 6. Flashing the custom application firmware
 
-The custom firmware source and build live in another workstream (`atmega16u2/`
-is imported separately). This guide assumes you have an Intel HEX image (or a
-raw `.bin` placed with `--offset`, normally `0x0`) whose data fits the 12 KiB
-application region `0x0000-0x2FFF`. Use `manifest build` / `manifest verify`
-to bind an image to its hash and target metadata.
+The custom firmware source and build live in this repository under
+`firmware/` (`make -C firmware TOOLCHAIN_DIR=... all` produces
+`firmware/build/msp430prog_16u2.hex`; the size guard enforces the 12 KiB
+application region `0x0000-0x2FFF`). This guide assumes you have an Intel HEX
+image (or a raw `.bin` placed with `--offset`, normally `0x0`) whose data fits
+that application region. Use `manifest build` / `manifest verify` to bind an
+image to its hash and target metadata.
 
 ### 6.1 Dry run first
 
