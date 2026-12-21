@@ -11,3 +11,4 @@ host/openocd/work/
 *.exe
 *.elf
 *.hex
+backups/
