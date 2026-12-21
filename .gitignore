@@ -8,3 +8,6 @@ __pycache__/
 *.exe
 .pio/
 .vscode/
+backups/
+host/openocd/work/
+host/openocd/build/
