@@ -51,18 +51,31 @@ frame scheduling) and 16U2 SRAM (512 B) are the real ceilings.
 
 ## Status
 
-- Project created; orchestration and workstreams are tracked in `HANDOFF.md`.
-- The first firmware prototype is being built in the MSP430Prog workstream
-  `C:\Users\jschl\dev\msp430prog\atmega16u2` (branch `feature/atmega16u2`);
-  it will be imported here as the starting point (with its history noted),
-  then extended and validated in this project.
-- Hardware validation on a real Mega 2560 R3 is pending.
+- Firmware imported from the MSP430Prog seed workstream (origin commits
+  `915b7b3` firmware + host tests, `477befc` 2560-side 1 Mbaud default).
+- `firmware/` builds for ATmega16U2 (avr-gcc 7.3, `-mmcu=atmega16u2 -Os`):
+  5874 / 16384 bytes flash (application limit 12288 B so the 4 KiB DFU
+  bootloader at 0x3000-0x3FFF stays untouched), static RAM 373 / 512 B.
+  Host tests: 4229 checks, 0 failures.
+- `host/` update tooling (AVRISP mkII / avrdude backup-flash-verify-restore,
+  DFU helper, manifests) is being added by the `feature/update-tools`
+  workstream.
+- Hardware validation on a real Mega 2560 R3 is pending; see
+  `docs/hardware/atmega16u2_reflash.md`.
+- MSP430Prog's ATmega2560 firmware defaults to
+  `MSP430PROG_HOST_BAUD=1000000UL` to match this bridge (stock-16U2 fallback:
+  build with `-DMSP430PROG_HOST_BAUD=460800`).
 
-## Layout (planned)
+## Layout
 
 ```
-atmega16u2/      firmware source, board profiles, Makefile/PlatformIO build
-host/            flash/update/DFU tooling, image manifest, benchmark scripts
-docs/            architecture, protocol/mode rules, flashing/recovery, results
+firmware/        ATmega16U2 USB CDC <-> USART1 bridge source, Makefile, size guard
 host-tests/      native tests for the USB/CDC/mode-selector/ring-buffer logic
+host/            flash/update/DFU tooling (feature/update-tools workstream)
+docs/            flashing/recovery bench guide, results
+BRIDGE_FIRMWARE.md  firmware design, USB descriptor and mode-selector reference
 ```
+
+See `BRIDGE_FIRMWARE.md` for the firmware architecture, descriptors, mode
+rules (probe 1 Mbaud default, bootloader pass-through, DFU), and
+`docs/hardware/atmega16u2_reflash.md` for the flashing/recovery procedure.
