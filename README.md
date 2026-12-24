@@ -21,6 +21,40 @@ The 16U2 USB controller is a full-speed (12 Mbit/s) **device-only**
 controller: it cannot act as a USB host (the target MSP430 USB BSL therefore
 needs a host path elsewhere).
 
+## What this firmware changes compared with the stock Arduino 16U2 firmware
+
+The stock Arduino ATmega16U2 firmware is a general-purpose USB-to-serial
+bridge: it retunes its UART from the host's CDC line coding and is designed
+to work with arbitrary Arduino sketches and baud rates. This project replaces
+it with a **dedicated fixed-1-Mbaud bridge** for the Mega 2560's USART0 while
+keeping Arduino-compatible USB identity and bootloader-upload compatibility.
+
+| Aspect | Stock Arduino 16U2 firmware | This bridge firmware |
+|--------|-----------------------------|----------------------|
+| Primary purpose | Generic USB-serial bridge for any sketch/baud | Dedicated fixed-rate bridge between PC and ATmega2560 USART0 |
+| Internal UART1 rate (normal/probe mode) | Follows the host's requested CDC line coding; arbitrary rates are rounded to available divisors | **Always exactly 1,000,000 baud 8N1** (`U2X=0, UBRR=0`), independent of host line coding; chosen for 0% division error at 16 MHz |
+| Host CDC line coding | Selects the physical UART1 rate | **Virtual metadata**: default reports 1,000,000 8N1; other values (e.g. 460800, 2 Mbaud) are accepted/validated as metadata and never change the probe-link rate |
+| Bootloader uploads (Arduino IDE / avrdude) | 2560 reset via DTR through the 16U2 | Same practical workflow: separate **bootloader pass-through** mode with a baud whitelist (9600-250000), 1200-baud touch, DTR reset-pulse handling and 5 s idle timeout; verified with avrdude `-c wiring` uploads |
+| 2 Mbaud | Not a supported target here | Explicitly **out of scope and rejected** at compile time (16 MHz CPU/USB/SRAM cannot sustain full-duplex 2 Mbaud) |
+| USB identity | Arduino VID/PID and stock strings | Arduino-compatible VID/PID `0x2341:0x0042` and CDC protocol `0x01` kept for driver compatibility; manufacturer/product strings changed to `MSP430Prog` / `MSP430Prog USB Bridge`, `iSerialNumber=0` (no fixed serial string) |
+| Performance design | Compatibility-focused polling/forwarding | Purpose-built for sustained line rate: naked RX/TX UART ISRs (58/62 cycles/byte), adaptive partial-packet flush and deferred ZLP, 8-byte unrolled AVR bulk copies (4.625 cycles/byte), fast main-loop timing/kick/ring paths; measured ~99.8 kB/s host-side and ~99.98-100.14 kB/s device-side per direction with zero loss and ~0.97 ms mean latency (see `docs/hardware/bench-2026-12-24/`) |
+| CDC protocol/robustness | Stock Arduino behaviour | Configured-state request gating, uniform `min(reply, wLength)` reads, halt/clear-feature handling, full flush/reset on configuration/line changes, RX-overflow recovery that preserves PC->2560 TX data/backpressure, SERIAL_STATE notifications (initial DCD\|DSR, framing/parity/overrun) |
+| Board support | Fixed Arduino boards | Build-time `board_profile.h` defaults for Mega 2560 R3 with `#ifndef` overrides for pins, links, identity and endpoints; **no runtime** board or baud selection |
+| Bootloader/fuses/recovery | Stock 4 KiB DFU bootloader | **Stock 4 KiB DFU bootloader preserved byte-for-byte** at `0x3000-0x3FFF`; fuses unchanged; application area replaced via ICSP/JTAG or DFU; stock DFU still runs after ISP reset until power cycle |
+| Hardware validation | Stock reference | Validated on a physical Mega 2560 R3: TX/RX 500 kB one-way and independent full-duplex 500 kB / 1 MB each way verified with zero counters; bootloader pass-through (115200 uploads, 57600/250000 echo, 1200-baud touch, 5 s timeout, virtual coding safety) verified; remaining optional bench checks documented honestly |
+
+**What stays compatible:** USB VID/PID, CDC-ACM class behaviour and Windows
+`usbser.sys` usage; the 2560 reset/upload workflow through the 16U2
+bootloader pass-through; the 16U2's 6-pin ICSP header and stock DFU
+bootloader; and GPL-3.0-or-later licensing. **What callers must know:** the
+normal application link is fixed at 1 Mbaud on the wire, so the 2560
+application must use 1 Mbaud (MSP430Prog's 2560 firmware defaults to
+`MSP430PROG_HOST_BAUD=1000000UL`; fallback for stock 16U2 firmware is
+`-DMSP430PROG_HOST_BAUD=460800`). Host tools that only set a virtual line
+coding (e.g. OpenOCD at 460800) can still reach the fixed-rate probe link,
+but generic Arduino serial use at arbitrary baud belongs on the stock
+firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
+
 ## Link contract (locked)
 
 - **Fixed 1,000,000 baud 8N1 full-duplex** internal link between the 16U2
