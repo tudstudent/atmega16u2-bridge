@@ -7,6 +7,7 @@
 #define MSP430PROG_DESCRIPTORS_H
 
 #include <stdint.h>
+#include "board_profile.h"
 
 #if defined(__AVR__)
 #include <avr/pgmspace.h>
@@ -20,10 +21,23 @@
 #define USB_DESC_READ(p) (*(const uint8_t *)(p))
 #endif
 
+#ifndef USB_DESC_DEVICE_LEN
 #define USB_DESC_DEVICE_LEN 18u
+#endif
+#ifndef USB_DESC_CONFIG_LEN
 #define USB_DESC_CONFIG_LEN 67u
-#define USB_DESC_STRING_COUNT 4u   /* index 0 = LANGID, 1..3 = strings */
-#define USB_DESC_LANGID 0x0409u    /* English (United States) */
+#endif
+/* index 0 = LANGID, 1..2 = manufacturer/product strings; there is no serial
+ * string because the device descriptor sets iSerialNumber = 0 (C01: avoids
+ * a constant per-board serial that collides across multiple boards; see
+ * descriptors.c). */
+#ifndef USB_DESC_STRING_COUNT
+#define USB_DESC_STRING_COUNT 3u
+#endif
+/* Language ID is board identity configuration (board_profile.h). */
+#ifndef USB_DESC_LANGID
+#define USB_DESC_LANGID MSP430PROG_USB_LANGID
+#endif
 
 const uint8_t *usb_desc_device(uint16_t *len);
 const uint8_t *usb_desc_config(uint16_t *len);

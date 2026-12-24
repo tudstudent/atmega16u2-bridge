@@ -20,9 +20,32 @@
 #
 # Programming over DFU (16U2 RESET shorted to GND, 03EB:2FEF):
 #   make flash-dfu DFU_PROGRAMMER=dfu-programmer
+#
+# Board profile / build overrides (defaults live in src/board_profile.h):
+#   make EXTRA_CFLAGS="-DMSP430PROG_USB_BCD_DEVICE=0x0101u"
+#   make CPPFLAGS="-DMSP430PROG_USB_VID=0x1209u -DMSP430PROG_USB_PID=0x4301u"
+#   make BOARD_PROFILE=path/to/my_board.h
+# BOARD_PROFILE is force-included before src/board_profile.h; its
+# #ifndef-guarded definitions take precedence and missing macros fall back to
+# the Mega 2560 defaults.  Run "make clean" when changing these flags so all
+# objects rebuild.  The default board profile is unchanged.
+#
+# Code-size tuning (T17/B07):
+#   LTO=1 (default) compiles and links with -flto across translation units.
+#   src/avr_uart.c is deliberately built with -fno-lto: its hand-written RX
+#   ISR inline assembly refers to the file-scope symbols s_rx_ring and
+#   s_rx_storage by name, so keeping that object out of LTO guarantees the
+#   assembler resolves them to the real symbols before the LTO link stage.
+#   src/avr_uart.c also uses -O2 for the TX ISR hot path (RX ISR is
+#   hand-scheduled naked asm and is unaffected).  Use "make LTO=0" to
+#   disable LTO; run "make clean" after changing flags.
 
-MCU := atmega16u2
-F_CPU := 16000000UL
+MCU ?= atmega16u2
+F_CPU ?= 16000000UL
+BOARD_PROFILE ?=
+EXTRA_CFLAGS ?=
+CPPFLAGS ?=
+LTO ?= 1
 BUILD := build
 OBJ := $(BUILD)/obj
 TARGET := $(BUILD)/msp430prog_16u2
@@ -52,9 +75,26 @@ else
   RMDIR_BUILD = rm -rf "$(BUILD)"
 endif
 
-CFLAGS := -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -std=c11 -Wall -Wextra -Werror \
+ifeq ($(LTO),1)
+  LTO_CFLAGS := -flto
+  AVR_UART_LTO_FLAG := -fno-lto
+else
+  LTO_CFLAGS :=
+  AVR_UART_LTO_FLAG :=
+endif
+
+CFLAGS := -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os $(LTO_CFLAGS) -std=c11 \
+          -Wall -Wextra -Werror \
           -ffunction-sections -fdata-sections -fno-strict-aliasing -Isrc
-LDFLAGS := -mmcu=$(MCU) -Wl,--gc-sections -Wl,-Map=$(TARGET).map
+# Optional alternate/override board profile force-included before the source
+# include of board_profile.h; every profile macro is #ifndef-guarded.
+BOARD_PROFILE_FLAGS := $(if $(strip $(BOARD_PROFILE)),-include $(BOARD_PROFILE))
+ALL_CFLAGS := $(CPPFLAGS) $(BOARD_PROFILE_FLAGS) $(CFLAGS) $(EXTRA_CFLAGS)
+# Keep the RX ISR assembly unit non-LTO (assembly symbol references) and
+# target the TX ISR hot path with -O2; appended after ALL_CFLAGS so it
+# overrides the global -Os/-flto for this object only.
+AVR_UART_CFLAGS := -O2 $(AVR_UART_LTO_FLAG)
+LDFLAGS := -mmcu=$(MCU) $(LTO_CFLAGS) -Wl,--gc-sections -Wl,-Map=$(TARGET).map
 
 SRCS := \
 	src/main.c \
@@ -73,9 +113,16 @@ HDRS := $(wildcard src/*.h)
 # Build the image and enforce the flash/RAM budget by default.
 all: $(TARGET).hex size
 
-$(OBJ)/%.o: src/%.c $(HDRS)
+$(OBJ)/%.o: src/%.c $(HDRS) $(if $(strip $(BOARD_PROFILE)),$(BOARD_PROFILE))
 	@$(MKDIR_OBJ)
-	$(AVR_GCC) $(CFLAGS) -c $< -o $@
+	$(AVR_GCC) $(ALL_CFLAGS) -c $< -o $@
+
+# avr_uart.c contains the naked RX ISR inline asm that references
+# s_rx_ring/s_rx_storage by symbol name; keep it out of LTO and give the
+# UART driver its targeted -O2 tuning.
+$(OBJ)/avr_uart.o: src/avr_uart.c $(HDRS) $(if $(strip $(BOARD_PROFILE)),$(BOARD_PROFILE))
+	@$(MKDIR_OBJ)
+	$(AVR_GCC) $(ALL_CFLAGS) $(AVR_UART_CFLAGS) -c $< -o $@
 
 $(TARGET).elf: $(OBJS)
 	$(AVR_GCC) $(LDFLAGS) $(OBJS) -o $@

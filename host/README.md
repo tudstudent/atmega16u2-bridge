@@ -7,8 +7,11 @@ ATmega16U2 USB-to-UART bridge on an Arduino Mega 2560 R3, using an AVRISP mkII
 (`avrdude`) on the 16U2's 6-pin ICSP1 header or the stock DFU bootloader
 (`dfu-programmer` / Atmel FLIP).
 
-The complete bench procedure, wiring, fuse tables, sources and open
-hardware-validation items are in [`../docs/updating-16u2.md`](../docs/updating-16u2.md).
+The complete bench procedure, wiring, fuse tables, sources and remaining
+partial/open hardware-check status are in
+[`../docs/updating-16u2.md`](../docs/updating-16u2.md); final bench summary
+and records are in
+[`../docs/hardware/bench-2026-12-24/README.md`](../docs/hardware/bench-2026-12-24/README.md).
 
 ```
 host/
@@ -23,7 +26,7 @@ These were read from the installed tools and the device datasheet, not guessed:
 
 | Fact | Value | Source |
 |---|---|---|
-| `avrdude` on PATH | `C:\Users\jschl\scoop\shims\avrdude.exe` -> `scoop\apps\avrdude\8.3\avrdude.exe` | `avrdude --version` |
+| `avrdude` on PATH | `avrdude.exe` via the Scoop shim -> `scoop\apps\avrdude\8.3\avrdude.exe` | `avrdude --version` |
 | Part id | `m16u2` (`ATmega16U2`) | `avrdude.conf` (`part parent "m8u2" # m16u2`) and `avrdude -p ?` |
 | Chip signature | `0x1e 0x94 0x89` | `avrdude.conf` `signature = 0x1e 0x94 0x89`; datasheet 7799D Table 25-6 |
 | Flash | 16384 bytes (`0x4000`), 128-byte pages, 128 pages | `avrdude.conf`; datasheet |
@@ -119,8 +122,8 @@ and refuses:
   * `BOOTRST` programmed (hfuse bit 0 = 0): reset always enters the boot
     loader;
   * `CKDIV8` programmed (lfuse bit 7 = 0): clock divided by 8;
-  * `CKSEL != 1111`: not the external 16 MHz crystal setting used by Arduino
-    16U2 boards;
+  * `CKSEL != 1111`: not the external 16 MHz clock/resonator setting used by
+    Arduino 16U2 boards (the Mega 2560 Rev3 uses a 16 MHz ceramic resonator);
   * `BOOTSZ` differs from the current chip: the bootloader region moves.
 * **Warnings only**: `CKOUT` programmed, `EESAVE` programmed.
 
@@ -280,10 +283,20 @@ Entering DFU mode on an Arduino Mega 2560 R3 (Arduino Help Center): keep the
 board connected by USB and briefly short the 16U2's RESET and GND pins on
 ICSP1 - pin 5 (RESET) and pin 6 (GND), described by Arduino as the innermost
 two pins of the six-pin header next to the USB port. The board should
-re-enumerate as `03eb:2fef` "ATmega16U2 DFU". The on-board 1 kohm pulldown
-(RN3D on the Mega 2560 Rev3 schematic) pulls the 16U2 HWB/PD7 line low, so a
-warm reset enters the DFU bootloader. This has not yet been confirmed on the
-bench board (see the bench guide).
+re-enumerate as `03eb:2fef` "ATmega16U2 DFU". Per datasheet 7799D sections
+23.6.3 / Table 23-5 / Table 25-3, with the HWBE fuse programmed (extended
+fuse default `0xF4`, bit 3 = 0), PD7/HWB is configured as input during reset
+and sampled at the reset rising edge; low selects the bootloader reset
+vector. Port D is tri-stated when reset becomes active (manual 2.2.6 p.5,
+12.2.1 p.68) and the on-board 1 kohm pulldown (RN3D on the Mega 2560 Rev3
+schematic) holds PD7/HWB low during reset. Firmware can drive PD7 high only
+after reset and cannot hold HWB high through reset. An external/ICSP reset is
+therefore expected to enter the DFU bootloader under the manual/schematic
+model. Bench 2026-12-24 observed EFUSE `0xF4` (HWBE programmed), ISP reset ->
+stock DFU `03EB:2FEF`, and power cycle -> app `2341:0042`; external/watchdog/
+brown-out reset formal behavior remains open (E04) - do not assume untested
+reset sources enter DFU. See the bench guide and
+`../docs/suspend_and_hwb_policy.md`.
 
 ## Exit codes
 
@@ -313,35 +326,264 @@ python host/run_tests.py
 python host/update16u2.py self-test
 ```
 
-The suite (206 tests) uses only the standard library and a stateful
-`FakeAvrdudeRunner` that simulates an ATmega16U2 + AVRISP mkII (signature,
-flash/EEPROM/fuses, chip erase incl. `EESAVE`, NOR write semantics,
-verification) plus small scripted runners for failure paths, DFU, and CLI
+The host Python suite (**266 tests**: 206 `test_update16u2.py` updater tests
+plus 60 `test_benchmark_bridge.py` benchmark-harness tests) uses only the
+standard library and a stateful `FakeAvrdudeRunner` that simulates an
+ATmega16U2 + AVRISP mkII (signature, flash/EEPROM/fuses, chip erase incl.
+`EESAVE`, NOR write semantics, verification) plus small scripted runners for
+failure paths, DFU, benchmark framing/statistics/target evaluation and CLI
 tests. No hardware, no network and no `dfu-programmer` are needed. Real
 `SubprocessRunner` behavior (missing executable, separated stdout/stderr,
 non-zero exit, timeout) is tested with the Python interpreter.
 
+## Benchmark harness (B08 / D06 / B15)
+
+`host/benchmark_bridge.py` is the reproducible throughput/latency harness and
+recording framework for the locked **fixed 1,000,000 baud 8N1 full-duplex**
+link (B08 harness, D06 measurement/recording definition, B15 independent
+full-duplex mode). It was run on hardware 2026-12-24 (T30 16U2 + T31 2560
+peer, Windows 10 22H2 build 19045 xHCI COM13 `usbser.sys`): **E06 closed** with
+`benchmark-20261224-191634.json` (`all_verified=true`: tx/rx 500k verified,
+independent full-duplex 500k each way host 99.815 / aggregate 199.629 /
+device 99.98 kB/s, latency mean 0.973 ms, counters 0) and
+`benchmark-20261224-191725.json` (independent full-duplex 1,000,000 B each
+way host 99.825 / aggregate 199.649 / device 99.98 kB/s, counters 0). The
+harness `status: measured_failed` reflects only the strict decimal 100.0
+host-side target (host overhead gives ~99.8 kB/s); all transfers verify.
+Final records, caveats and reproduction commands are summarized in
+`docs/hardware/bench-2026-12-24/README.md`; raw records remain in that
+directory. The reference Mega 2560 peer sketch is
+`host/bench_2560/bench_2560.ino` (T31 DUPLEX mode, SHA-256
+`F124FEB1E1172E2F81FBBDADAA325FFB85E6E256A9A940A1987CB85D7D08A120`);
+the host-only tests are `host/tests/test_benchmark_bridge.py`.
+
+The host-side core (pattern/checksum math, statistics, target evaluation,
+JSON/CSV/Markdown rendering, `template`, `self-check`, CLI) uses only the
+Python standard library. `run` opens a real serial port with the optional
+`pyserial` package (installed in this environment as 3.5); if it is absent,
+`run` exits with code 4 and install guidance (the tool never installs
+packages). `template` and `self-check` work without `pyserial` and without a
+board.
+
+### Modes, statuses and evidence rules
+
+| Command | What it does | Status written | Evidence? |
+|---|---|---|---|
+| `template` | Writes a recording template with every achieved field blank (`null`/empty) | `pending_hardware` | No - pending only |
+| `self-check` | Validates framing/checksum, latency stats, target math, fake-device pipeline, rendering | `self_check_simulated` | No - in-memory fake (`simulated: true`) |
+| `run` | Talks to the reference 2560 sketch on a real port and records actual measurements | `measured` or `measured_failed` | Yes, only with recorded board/host metadata |
+
+`template` prints its `PENDING HARDWARE (T24 / E06)` warning (tool message
+unchanged), and `self-check` prints `SELF-CHECK SIMULATION ONLY` / `NOT
+hardware evidence` warnings;
+`self-check` deliberately simulates 80 kB/s so a simulated run cannot look
+like a passing hardware result. Never copy a template or self-check value into
+a results table as a measurement.
+
+### Bench setup and exact invocation
+
+1. Flash the custom 16U2 image under test (record its SHA-256 with `--image` or
+   `--image-hash`; see `../docs/updating-16u2.md` for the flashing procedure).
+2. Flash `host/bench_2560/bench_2560.ino` to the ATmega2560. The sketch is a
+   benchmark test peer, not MSP430Prog application firmware: it configures
+   USART0 for exact 1,000,000 8N1 (`U2X0=1`, `UBRR0=1`), implements the
+   line/binary protocol (`PING`/`RESET`/`STATS`/`SINK`/`SOURCE`/`ECHO`/
+   `DUPLEX`) documented in the script/sketch headers, and reports its own RX
+   ring overflow and USART framing/parity/data-overrun counters. The
+   PlatformIO `megaatmega2560` build of this sketch uses 10,934 B flash and
+   1,792 B static RAM (8 KiB SRAM, ~6.25 KiB (~6.4 kB decimal) stack
+   headroom); hardware runs record the sketch SHA-256 in the JSON/Markdown
+   record. T31 adds the `DUPLEX` command; the T31 sketch was uploaded,
+   verified (10934 B) and used for the final E06 records.
+3. Close serial monitors/IDE terminals using the Mega's port. The bridge's
+   internal link is fixed at 1 Mbaud; host line coding is virtual metadata.
+   Open the port at **1,000,000 8N1** only - `115200` is the bootloader
+   pass-through rate and would reset/enter the 2560 bootloader, and the tool
+   rejects any `--baud` other than `1000000`.
+4. Run the harness from the repository root (PowerShell examples):
+
+```powershell
+# Host-only validation and pending recording template (no hardware)
+python host/benchmark_bridge.py self-check
+python host/benchmark_bridge.py template --out-dir bench-results --board-revision "Mega 2560 R3"
+
+# Real bench run: adjust the port and metadata for the bench PC
+python host/benchmark_bridge.py run --port COM7 --mode all `
+  --duration 10 --warmup 1 --payload-size 1024 --latency-samples 200 `
+  --out-dir bench-results `
+  --label "1M full-duplex bench" `
+  --board-revision "Mega 2560 R3" `
+  --image firmware/build/msp430prog_16u2.hex `
+  --sketch host/bench_2560/bench_2560.ino `
+  --device-notes "resonator marking, board revision, wiring" `
+  --host-notes "CPU, power plan, USB topology, background load" `
+  --usb-notes "driver, USB2/3 port, transactions per 1 ms frame" `
+  --driver-notes "usbser.sys vX / usb serial driver version"
+```
+
+Useful options: `--mode` (repeatable: `tx`, `rx`, `duplex-independent`,
+`duplex`, `latency`, `all`; default `all` = `tx`, `rx`,
+`duplex-independent`, `latency`; ECHO `duplex` is explicit-only),
+`--duration SECONDS` (nominal throughput window at the 100,000 B/s line
+rate), `--size BYTES` (exact payload bytes per direction, e.g. a short-burst
+run; overrides the duration-derived size), `--warmup SECONDS` (default 0.5 s;
+warm-up transfer(s) for the selected mode(s) plus pings, then counters reset),
+`--payload-size BYTES` (host chunk), `--latency-samples N` (default 200),
+`--timeout SECONDS`, `--seed 0..255`, `--out-dir DIR` (writes
+`benchmark-<UTC>.json`, `.csv`, `.md`), and individual `--json-out`,
+`--csv-out`, `--markdown-out` paths. `run --help` and the module docstring
+contain the full protocol and option list.
+
+Modes measured against the sketch: `tx` = PC -> 2560 `SINK` (reverse direction
+idle except command/response), `rx` = 2560 -> PC `SOURCE`,
+`duplex-independent` = independent full-duplex `DUPLEX` streams (host writes
+`pattern(rx_seed)` while the 2560 independently generates/sends
+`pattern(tx_seed)`; per-direction rate = payload / elapsed, aggregate =
+2 x payload / elapsed), `duplex` = full-duplex `ECHO` loopback (explicit-only;
+same 100/200 kB/s aggregate target, see B15 limitation below), `latency` =
+host round-trip `PING`/`PONG`. Every transfer is count- and checksum-verified;
+`duplex-independent` additionally requires all 2560 RX error/overflow
+counters, device rx/tx counts and sums, host received pattern and mismatch
+count to be clean. Seeds are deterministic from `--seed`:
+`duplex_independent_rx_seed = seed`, `duplex_independent_tx_seed =
+(seed + 1) & 0xFF` (recorded in the run config).
+
+### ECHO clock-drift limitation and independent full-duplex mode (B15)
+
+The 16U2 ceramic resonator runs ~0.15-0.17% faster than the 2560 clock. In
+`ECHO` loopback (`duplex`), the 2560 echoes the 16U2 TX stream back; measured
+by the 2560 `micros()`, 16U2 TX delivers ~100.145 kB/s while 2560 TX sends
+~100.000 kB/s. After ~3 s the 2560's 255-byte RX and TX rings saturate, so
+echo transfers of 350k/400k/500k lose ~70/149/~325 bytes (`rx_overflow`
+equals the lost bytes). This is a clock-lockstep limitation of loopback, not
+16U2 loss (T30/E06 records under `docs/hardware/bench-2026-12-24/`). The fixed
+1 Mbaud bridge cannot lockstep the two board clocks, and a 16U2 firmware fix
+cannot change hardware line rates. Use `duplex-independent` for sustained
+>300 kB (e.g. 500 kB) full-duplex evidence: both directions run simultaneously
+at the fixed 1 Mbaud line rate with independent payload streams and no peer
+RX/TX ring coupling. `ECHO` `duplex` remains available explicitly for shorter
+loopback checks.
+
+### What a record contains
+
+JSON is the full schema (`atmega16u2-benchmark/1`); CSV has one row per mode;
+Markdown is the human-readable report. A hardware record includes:
+
+* board revision, board hash, 16U2 image SHA-256/path, 2560 sketch SHA-256/path,
+  device notes;
+* host OS, Python/pyserial version, serial port + port metadata, host baud /
+  link baud / framing, `--host-notes`, `--usb-notes`, `--driver-notes`;
+* payload sizes, warm-up settings, duration/size/timeout/payload chunk/seed;
+* per-mode payload bytes, sent/received bytes, host elapsed seconds,
+  device-reported elapsed ms, achieved kB/s each direction and aggregate,
+  device-side kB/s, target (100 kB/s each way, 200 kB/s aggregate) and target
+  pass/fail, verification result, simulated flag; for `duplex-independent`
+  the record and Markdown report include one combined `mismatch_count` per
+  mode plus per-direction counts and sums (host TX bytes, device RX
+  got/sum16, device TX sent/sum16, host RX got/sum16 and host RX sum16);
+* latency samples (raw RTT + min/mean/median/p95/max/stdev, nearest-rank p95);
+* overflow/error counters reported by the 2560 (RX ring overflow, framing,
+  parity, data overrun), host read/write errors, checksum/count mismatches;
+* limitations and reproduction command.
+
+### Acceptance target and host scheduling caveat
+
+* Locked link: **1,000,000 baud 8N1, full duplex**, target **100 kB/s
+  (100,000 B/s) each direction / 200 kB/s aggregate**; kB/s is decimal.
+* **USB full-speed 64 B/frame model:** one 64-byte bulk packet per 1 ms frame
+  is only **64 kB/s**, below the 100 kB/s UART rate. Sustaining 1 Mbaud each
+  way requires the host to schedule multiple bulk transactions per frame. The
+  record therefore includes host OS/driver/USB scheduling notes; do not infer
+  host scheduling from a single run or report a target pass without it.
+* **Latency** is host round-trip time. It includes T19 bulk-IN framing:
+  adaptive idle-gap partial flush (`MSP430PROG_IN_IDLE_BYTES` = 3 UART byte
+  times -> ~36 us threshold at 1 Mbaud, worst-case `MSP430PROG_IN_FLUSH_MS`
+  = 1 ms) and deferred-ZLP grace (`MSP430PROG_IN_ZLP_GRACE_MS` = 1 ms) when
+  a ZLP is owed, plus USB frame scheduling; one-way latency is not measured
+  without synchronized clocks. These are expected bounds, not measured
+  hardware results.
+* **SERIAL_STATE/OverRun:** pyserial does not expose CDC `SERIAL_STATE`
+  notifications. The 2560 sketch reports its own counters and the harness
+  verifies counts/checksums; use a USB analyzer or host driver counters to
+  record the 16U2 OverRun bit separately.
+* Results characterize the bridge link with the reference test sketch, not
+  MSP430Prog application behaviour. CPU/main-loop timing and TX scope checks
+  require external bench instrumentation; record them in the notes rather
+  than inferring them from serial throughput.
+* Bootloader pass-through (D06's second acceptance row) is a separate bench
+  path; the default 1 Mbaud probe-mode harness rejects non-1,000,000 baud
+  and records no pass-through throughput table. Pass-through was functionally
+  validated on 2026-12-24 (E07: repeated 115200 uploads, 57600/250000 echo
+  with temporary 2560 echo sketches, 1200-baud touch, 5 s timeout,
+  virtual-coding safety); no pass-through throughput numbers are claimed.
+
+### Host-only tests
+
+```powershell
+python host/benchmark_bridge.py self-check
+python -m unittest discover -s host/tests -p "test_benchmark_bridge.py" -v
+python host/run_tests.py
+```
+
+The suite uses only the standard library and a deterministic
+`FakeBenchDevice` plus scripted serial objects; it needs no hardware, no
+network and no `pyserial` for its assertions. It checks pattern/checksum
+framing, latency statistics, target math, protocol parsing, the concurrent
+echo path, the independent `DUPLEX` concurrent path (success, corruption,
+drop, counter, malformed READY/DONE and timeout cases), pending-template
+honesty (no fabricated numbers), fault detection (dropped/corrupted transfers
+never verify), CLI mode lists/behavior (`all` includes `duplex-independent`,
+echo `duplex` explicit) and JSON/CSV/Markdown output.
+
 ## What is verified vs. pending
 
-Verified here (tool output, `avrdude.conf`, datasheets, official Arduino
-documents and source):
+Verified (tool output, `avrdude.conf`, datasheets, official Arduino documents
+and source, plus 2026-12-24 bench evidence):
 
 * avrdude part/programmer ids, signature, memory sizes, default fuses, boot
   region formula, `-U` syntax, dryrun output formats and no-programmer error.
 * Datasheet fuse bit meanings and boot size table, BODLEVEL table.
 * Mega 2560 Rev3 ICSP1 pinout and schematic nets, AVRISP mkII power sense and
   cable pin 1 marking, DFU VID/PID and dfu-programmer command set.
+* Bench 2026-12-24: physical 16U2 ISP backup/flash/readback-verify on this
+  Windows 10 22H2 build 19045 host using `update16u2.py`/avrdude 8.3 with
+  `-c jtag2isp` (JTAGICE mkII in ISP mode) at `-B 125kHz` (recorded in the
+  backup manifest; the updater tool's documented/default guide path remains
+  AVRISP mkII `avrispmkII`); stock fuses read LFUSE `0xFF`, HFUSE `0xD9`,
+  EFUSE `0xF4` (HWBE programmed), LOCK `0xFF`; stock flash/EEPROM backed up under
+  `backups\16u2-backup-20261224-143702\` (gitignored; flash SHA-256
+  `1850cf5e…`); stock 4 KiB DFU bootloader preserved (`0x3000-0x3FFF`,
+  SHA-256 `e441d3c0…`); custom T30 image flashed/readback-verified and
+  enumerated as `2341:0042` "MSP430Prog USB Bridge" (no serial string) on
+  COM13/Windows 10 22H2 build 19045 `usbser.sys`; ISP reset -> `03eb:2fef`, power cycle ->
+  app. Firmware E06 benchmark (500k one-way/full-duplex and 1M independent
+  full-duplex verified zero counters; latency mean 0.973 ms) and E07
+  bootloader pass-through PASS (115200 uploads, 57600/250000 echo, 1200
+  touch, 5 s timeout, virtual-coding safety) recorded in
+  `../docs/hardware/bench-2026-12-24/README.md`.
 
-Pending real-hardware validation (no board or programmer was attached while
-building this tool):
+Remaining pending/partial hardware items (the tool's core backup/flash/
+verify path was exercised on the bench; these relate to firmware validation
+and specific tool sub-paths):
 
-* Actual AVRISP mkII detection and USB driver behaviour on this Windows host.
-* Stock fuses of the specific board (community reports: lfuse `0xEF` or `0xFF`,
-  hfuse `0xD9`, efuse `0xF4`, lock `0xCF`) - confirm with the first `probe`.
-* Working ISP bitclock without `-B`; try `-B 1` (1 MHz) or slower if needed.
-* Full backup/flash/restore run against the physical 16U2 and USB re-enumeration
-  of the custom firmware.
-* DFU entry by shorting ICSP1 pin 5-6, enumeration as `03eb:2fef`, and
-  dfu-programmer/FLIP operation on Windows.
+* E01 physical board-revision/resonator marking not recorded.
+* E02 scope-level P0 register stress (SET_ADDRESS abort, halt queue, bus-reset
+  race) not run.
+* E03 controlled hardware overflow saturation and CDC `SERIAL_STATE`
+  driver-level check not run (overflow behavior software-tested/observed
+  indirectly).
+* E04 external/watchdog/brown-out reset formal check open; DFU entry by
+  shorting ICSP1 pin 5-6 was observed via ISP reset, but `dfu-programmer`/FLIP
+  flashing on Windows was not exercised because `dfu-programmer` is not
+  installed on the bench host.
+* E05 temperature/second board/ceramic-resonator tolerance open.
+* D06 pass-through throughput table absent (functional E07 validation only);
+  stock restore from backup/restore workflow and explicit ISP `-B` bitclock
+  sweeps were not recorded (bench programming used `-B 125kHz` per the
+  backup manifest); physical ICSP1 pin-1 marking was not recorded;
+  `dfu-detect`/`dfu-flash` CLI paths and the `restore` command were not run
+  on hardware.
+* Behavior after intentionally wrong fuses remains documented but not tested.
 
-See `../docs/updating-16u2.md` for the complete bench guide and checklist.
+See `../docs/updating-16u2.md` for the complete bench guide and checklist and
+`../AUDIT_CHECKLIST.md` section 4 for current dispositions.

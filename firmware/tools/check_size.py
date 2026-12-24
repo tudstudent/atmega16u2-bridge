@@ -5,17 +5,20 @@ Part of MSP430Prog, GPL-3.0-or-later.
 
 Flash: the top 4 KiB (0x3000-0x3FFF) holds the stock Atmel DFU bootloader,
 so the application must stay at or below 12288 bytes of the 16384 available.
-RAM:   the ATmega16U2 has 512 bytes of SRAM.  Static data (.data + .bss)
-       must leave room for the stack; the limit here is 400 bytes.
+RAM:   the ATmega16U2 has 512 bytes of SRAM.  Static data (.data + .bss +
+       .noinit, as reported by avr-size "Data:") must stay at or below 400
+       bytes, leaving at least 112 bytes of the 512-byte SRAM for the stack
+       (the current build leaves 130 bytes).
 """
 import re
 import subprocess
 import sys
 
-FLASH_LIMIT = 12288
-RAM_LIMIT = 400
 FLASH_TOTAL = 16384
+BOOTLOADER_BYTES = 4096  # stock Atmel DFU bootloader at 0x3000-0x3FFF
+FLASH_LIMIT = FLASH_TOTAL - BOOTLOADER_BYTES  # 12288 application bytes
 RAM_TOTAL = 512
+RAM_LIMIT = 400  # leaves >= 112 bytes of SRAM for the stack
 
 
 def main():

@@ -7,6 +7,9 @@
 #include "fw_config.h"
 #include <string.h>
 
+_Static_assert(MSP430PROG_PROBE_BAUD == LINK_BAUD,
+               "probe mode must use the fixed link rate");
+
 static void set_uart(mode_sel_t *m, uint32_t baud)
 {
     if (m->uart_baud != baud) {
@@ -87,11 +90,15 @@ uint8_t mode_sel_baud_params(uint32_t baud, uint8_t *u2x, uint16_t *ubrr)
         return 0;
     }
     if (baud == MSP430PROG_PROBE_BAUD) {
-        /* 16 MHz / 16 / (0 + 1) = 1,000,000 baud exactly (U2X=0, UBRR=0). */
-        *u2x = 0;
-        *ubrr = 0;
+        /*
+         * Fixed probe link: build-time constants only, resolved before the
+         * bootloader whitelist so whitelist changes can never alter it.
+         */
+        *u2x = (uint8_t)LINK_U2X;
+        *ubrr = (uint16_t)LINK_UBRR;
         return 1;
     }
+    /* Everything below is bootloader pass-through eligibility/rates only. */
     if (baud == 57600UL) {
         /* Same exception the Arduino core makes for 57600 at 16 MHz. */
         ub = (MSP430PROG_F_CPU / (16UL * baud)) - 1UL;
@@ -126,7 +133,8 @@ void mode_sel_on_line_coding(mode_sel_t *m, uint32_t baud, uint8_t stop_code,
 
     target = coding_target_baud(m);
     if (target == 0) {
-        /* Probe rates (460800, 1000000, ...) and non-8N1 framing. */
+        /* Virtual/non-whitelisted rates (460800, 2 Mbaud, ...) and non-8N1
+         * framing stay in probe mode; never select a physical link rate. */
         enter_probe(m);
         return;
     }
@@ -153,6 +161,23 @@ void mode_sel_on_control_line(mode_sel_t *m, uint8_t dtr, uint8_t rts)
     m->dtr = dtr ? 1u : 0u;
     m->rts = rts ? 1u : 0u;
 
+    if (m->mode == MODE_BOOTLOADER) {
+        /*
+         * A standard avrdude/Arduino reset pulse asserts DTR only briefly
+         * and then releases it before opening the STK500 session.  Stay in
+         * pass-through and keep the selected baud: PD7 mirrors logical DTR
+         * (asserted -> low reset pulse, released -> high) like the stock
+         * Arduino 16U2 firmware.  A DTR change restarts the idle window;
+         * DTR re-assertion while already in pass-through drives PD7 low
+         * again (a new reset edge) without changing mode or UART rate.
+         */
+        m->dtr_out_high = m->dtr ? 0u : 1u;
+        if (m->dtr != prev_dtr) {
+            m->idle_ms = 0;
+        }
+        return;
+    }
+
     if (m->dtr) {
         if (!prev_dtr && m->coding_valid) {
             uint32_t target = coding_target_baud(m);
@@ -161,8 +186,6 @@ void mode_sel_on_control_line(mode_sel_t *m, uint8_t dtr, uint8_t rts)
             }
         }
         /* Otherwise stay in probe mode; PD7 stays high, no reset pulse. */
-    } else if (m->mode == MODE_BOOTLOADER) {
-        enter_probe(m);
     }
 }
 

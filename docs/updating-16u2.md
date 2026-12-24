@@ -8,9 +8,16 @@ use or avoid the DFU bootloader, how to restore the stock board, and how to
 recover from mistakes.
 
 Everything below is labelled as either **verified** (primary source, official
-document, installed tool output) or **to confirm on the bench** (not yet
-exercised on the physical board). See
-[Verified vs. pending](#verified-vs-pending-hardware-validation) at the end.
+document, installed tool output or recorded bench evidence) or **to confirm
+on the bench** (not yet exercised on the physical board). Bench validation
+was performed on 2026-12-24 on an Arduino Mega 2560 R3 (second-hand):
+stock backup/fuses read (LFUSE `0xFF`, HFUSE `0xD9`, EFUSE `0xF4`, LOCK
+`0xFF`), custom T30 firmware flashed/readback-verified with the stock DFU
+bootloader preserved, 2341:0042 enumeration, 1 Mbaud benchmark (E06 closed)
+and bootloader pass-through (E07 PASS) validated. Summary and records:
+[hardware/bench-2026-12-24/README.md](hardware/bench-2026-12-24/README.md).
+See [Verified vs. pending](#verified-vs-pending-hardware-validation) at the
+end for the current remaining partial/open checks (E01-E05).
 
 ---
 
@@ -23,7 +30,10 @@ exercised on the physical board). See
   Table 25-6):
   * part id **`m16u2`**, signature **`0x1E 0x94 0x89`**,
   * 16 KiB flash (`0x0000-0x3FFF`, 128-byte pages), 512 B EEPROM, 512 B SRAM,
-  * 16 MHz crystal `Y2` (schematic sheet 2).
+  * 16 MHz ceramic resonator `Y2` `CSTCE16M0V53-R0` (schematic sheet 2; not a
+    quartz crystal). Its tolerance versus the crystal/external-clock USB
+    ±0.25% requirement is a documented hardware limitation (S06) to validate
+    on the bench (E05).
 * An ATmega8U2 answers with signature `0x1E 0x93 0x89` (datasheet Table 25-6).
   `update16u2.py` refuses to write to any other signature; do not use `-F`.
 * Two programming paths exist:
@@ -35,7 +45,7 @@ exercised on the physical board). See
 
 Host tool: `host/update16u2.py` (Python 3.13, standard library only, Windows
 PowerShell 5.1 friendly). Verified with the installed **avrdude 8.3**
-(`C:\Users\jschl\scoop\shims\avrdude.exe` -> `scoop\apps\avrdude\8.3\avrdude.exe`,
+(`avrdude.exe` on PATH via the Scoop shim -> `scoop\apps\avrdude\8.3\avrdude.exe`,
 `avrdude.conf` next to it). `dfu-programmer` is not installed on the build
 machine; the DFU commands detect that cleanly.
 
@@ -90,7 +100,7 @@ Orientation notes:
 * Pins **1, 3, 5** form one row/column of three and pins **2, 4, 6** the
   other; 1 is next to 2, 3 next to 4, and 5 next to 6.
 * On the Mega 2560 Rev3 the ICSP1 header sits between the ATmega16U2 and the
-  16 MHz crystal, next to the USB-B connector. The schematic symbol and the
+  16 MHz ceramic resonator, next to the USB-B connector. The schematic symbol and the
   official pinout diagram are drawn in different rotations, so do not infer
   the physical orientation from a drawing alone: identify **pin 1 (CIPO)**
   from the board's pin-1 marking / the official pinout, then follow the
@@ -196,12 +206,13 @@ A fuse bit is **programmed when 0** and **unprogrammed when 1**.
 
 Factory default `0x5E` = `0101 1110` has CKDIV8 programmed and CKSEL `1110`
 (selected for the internal/8 MHz default bring-up per datasheet Table 25-5
-note 2). It is **not** the 16 MHz crystal configuration used on Arduino
-boards. Stock Arduino 16U2 boards are reported to use **`0xEF`**
+note 2). It is **not** the 16 MHz external clock/resonator configuration used
+on Arduino boards. Stock Arduino 16U2 boards are reported to use **`0xEF`**
 (`CKDIV8` unprogrammed, `CKOUT` unprogrammed, `SUT` = `10`, `CKSEL` = `1111`,
-external crystal) or **`0xFF`** (`SUT` = `11`); both are 16 MHz crystal
-settings and differ only in start-up time. Verify the actual board with
-`probe`.
+external crystal/resonator input) or **`0xFF`** (`SUT` = `11`); both are
+16 MHz external clock/resonator settings and differ only in start-up time.
+The Mega 2560 Rev3 board part `Y2` is a 16 MHz ceramic resonator
+(`CSTCE16M0V53-R0`). Verify the actual board with `probe`.
 
 ### 3.2 High fuse byte (default `0xD9`)
 
@@ -326,8 +337,9 @@ avrdude/mkII use their default ISP clock. If you see sync/response problems, try
 a slower clock: `-B 2` (500 kHz period 2 us), `-B 8` (125 kHz) or
 `-B 125kHz`. (AVR ISP requires the ISP clock to be well below the target
 system clock; a 16 MHz target allows up to a few MHz, a CKDIV8-divided 2 MHz
-target only a few hundred kHz.) Execution time on the real board is **to
-confirm on the bench**.
+target only a few hundred kHz.) Bench runs on 2026-12-24 completed
+backup/flash/verify against the real Mega 2560 R3; exact execution timings
+were not recorded as evidence.
 
 ---
 
@@ -349,8 +361,11 @@ avrdude -c avrispmkII -p m16u2 -P usb [-B <bitclock>] -v -A \
   -U efuse:r:<tmp>\efuse.txt:h -U lock:r:<tmp>\lock.txt:h
 ```
 
-Expected on a healthy Mega 2560 R3 (values from the simulated/stock data; the
-actual fuse bytes must be confirmed on your board):
+Example output (simulated/stock fixture values used by the updater tests;
+illustrative only — always confirm the actual bytes on your board). The
+2026-12-24 bench Mega 2560 R3 read LFUSE `0xFF`, HFUSE `0xD9`, EFUSE `0xF4`
+(HWBE programmed), LOCK `0xFF` (the example below shows lfuse `0xEF` and
+lock `0xCF`, which are other reported stock values):
 
 ```
 Chip       : ATmega16U2 (m16u2), signature 0x1e9489  [OK]
@@ -491,11 +506,18 @@ Reads the 16 KiB flash and compares every image byte with the chip. Exit 0 and
 
 Expected after a successful flash and a fresh USB connection (unplug/replug):
 
-* **Custom firmware:** a USB CDC-ACM device with the custom VID/PID/strings
-  defined by the firmware workstream (not specified here; check the firmware
-  docs and Windows Device Manager / `lsusb`), and the fixed 1 Mbaud 16U2 <->
-  2560 link per the firmware docs. **To confirm on the bench** once the image
-  exists.
+* **Custom firmware:** a USB CDC-ACM device with current source defaults
+  VID/PID `2341:0042`, bcdDevice `0x0100`, manufacturer "MSP430Prog",
+  product "MSP430Prog USB Bridge", `iSerialNumber=0` (no serial string; 3
+  string descriptors total), and the fixed 1 Mbaud 8N1 full-duplex 16U2 <->
+  2560 probe link (virtual host line coding; bootloader pass-through is the
+  separate legacy compatibility path). The VID/PID/bcdDevice/protocol values
+  are intentional Arduino-compatibility defaults with documented
+  trademark/host-probing risk (see `BRIDGE_FIRMWARE.md` section 4 and
+  `firmware/src/board_profile.h`; overridable via build flags). Verified on
+  the bench 2026-12-24: the custom T30 image enumerated as `2341:0042`
+  "MSP430Prog USB Bridge" (no serial string) on COM13 with Windows 10 22H2
+  build 19045 `usbser.sys`; see [hardware/bench-2026-12-24/README.md](hardware/bench-2026-12-24/README.md).
 * **Stock firmware** (Mega 2560 R3): Arduino USB-serial CDC device, reported
   USB ID `2341:0042` ("Arduino SA Mega 2560 R3 (CDC ACM)" in community
   `lsusb` output; the exact PID depends on the Arduino firmware revision).
@@ -537,24 +559,47 @@ ISP.
   boot En", pulled to GND through 1 kohm resistor RN3D (part of the RN3
   resistor network), and is also connected to the DTR net that drives the
   2560 reset capacitor C7.
-* Datasheet 7799D section 23.6.3 / Table 23-5: with the HWBE fuse enabled
-  (bit 3 = 0, factory default `0xF4`), PD7/HWB is sampled at the reset rising
-  edge; if it is 0, the boot loader reset address is used. With the stock
-  `BOOTSZ=00` that address is `0x3000`.
-* Therefore a **warm reset** of the 16U2 (shorting ICSP1 pin 5 RESET to pin 6
-  GND briefly while USB is connected and the 1 kohm pulldown holds HWB low)
-  starts the DFU bootloader. Community reports (Arduino Stack Exchange, Nick
-  Gammon) confirm that resetting the 16U2 via its reset pin makes the board
-  enumerate as `03eb:2fef` "ATmega16U2 DFU", while a normal USB power-on runs
-  the application. **Exact behaviour of your board is to confirm on the
-  bench.**
+* Datasheet 7799D section 23.6.3 / Table 23-5 / Table 25-3: with the HWBE
+  fuse programmed (extended fuse bit 3 = 0, factory default `0xF4` has it
+  programmed), PD7/HWB is **configured as input during reset and sampled at
+  the reset rising edge**; if it is 0, the boot loader reset address is used.
+  With the stock `BOOTSZ=00` that address is `0x3000`. The datasheet also
+  states (section 2.2.6 p.5, section 12.2.1 p.68) that Port D pins are
+  **tri-stated when a reset condition becomes active**, even if the clock is
+  not running.
+* **Firmware cannot hold HWB high through reset.** A prior `DDRD`/`PORTD`
+  output-high setting is not maintained through reset, and the 1 kohm RN3D
+  pulldown holds PD7 low while it is input/tri-stated. The application
+  starts only after the reset rising edge has already selected the reset
+  vector, so this firmware's probe-idle PD7 high cannot prevent HWB from
+  forcing the bootloader on a later 16U2 reset and there is no firmware fix
+  for the reset sample. If the bootloader path is selected, this firmware
+  never runs to drive PD7 high; PD7 remains pulled low by RN3D.
+* Therefore an **external reset** of the 16U2 (briefly shorting ICSP1 pin 5
+  RESET to pin 6 GND while USB is connected and the 1 kohm pulldown holds
+  HWB low) is **expected**, under the manual/schematic model, to start the
+  DFU bootloader and enumerate as `03eb:2fef` "ATmega16U2 DFU". Community
+  reports (Arduino Stack Exchange, Nick Gammon) confirm resetting the 16U2
+  via its reset pin enters DFU, while a normal USB power-on runs the
+  application.
+* **Power-on vs external/watchdog reset:** by the literal wiring model RN3D
+  would also pull PD7 low during power-on, yet vendor/community reports say
+  power-on runs the application. Bench 2026-12-24 observed EFUSE `0xF4`
+  (HWBE programmed, bit 3 = 0) readback, ISP reset -> stock DFU `03EB:2FEF`,
+  and power cycle -> custom application `2341:0042`; the reset-source
+  explanation for the power-on difference is still not proven and
+  external/watchdog/brown-out reset formal verification remains open (E04).
+  Do not unprogram HWBE casually (it disables hardware boot forcing and the
+  expected ICSP1-pin-short DFU recovery path). See
+  `docs/suspend_and_hwb_policy.md` (A18). **Exact behaviour of your board
+  should still be confirmed on the bench.**
 
 ### 7.2 Entering DFU mode on the Mega 2560 R3
 
 1. Keep the board connected to the PC through its USB-B cable. No programmer
    is needed for this path.
 2. Find ICSP1 (2x3 header next to the USB-B connector, between the 16U2 and
-   the 16 MHz crystal). Identify **pin 5 (RESET)** and **pin 6 (GND)** - per
+   the 16 MHz ceramic resonator). Identify **pin 5 (RESET)** and **pin 6 (GND)** - per
    the Arduino Help Center the "innermost two pins of the six located close
    to the USB port" (verify with the pinout in section 2.2 and the board's
    pin-1 marking).
@@ -663,8 +708,9 @@ python host/update16u2.py restore backups\16u2-backup-YYYYMMDD-HHMMSS --fuses --
 * When fuses are not requested and the current fuses differ from the backup,
   the tool reports the difference and leaves them alone.
 * Lock bits are recorded in the backup manifest but are **not** written by
-  this tool (out of scope); stock boards are reported to have lock `0xCF`.
-  If a tool changed the lock bits, use an ISP programmer/avrdude manually.
+  this tool (out of scope); stock boards are reported to have lock `0xCF`
+  (the 2026-12-24 bench board read lock `0xFF`). If a tool changed the lock
+  bits, use an ISP programmer/avrdude manually.
 
 ### 8.2 Without a backup: official stock firmware over ISP
 
@@ -697,9 +743,10 @@ python host/update16u2.py fuses --set-fuses --lfuse 0xEF --hfuse 0xD9 --efuse 0x
 
 Reported stock fuse values (community readings of Uno R3 / Mega 2560 R3
 boards; **confirm yours with `probe` and your backup**): lfuse `0xEF` (some
-boards read `0xFF`; both are 16 MHz crystal, SUT0 differs), hfuse `0xD9`,
-efuse `0xF4`, lock `0xCF`. These are exactly the stock values the validator
-accepts without `--allow-risky-fuses`.
+boards read `0xFF`; both are 16 MHz external clock/resonator settings, SUT0
+differs), hfuse `0xD9`, efuse `0xF4`, lock `0xCF`. These are exactly the stock values the validator
+accepts without `--allow-risky-fuses`. The 2026-12-24 bench board read
+lfuse `0xFF`, hfuse `0xD9`, efuse `0xF4`, lock `0xFF`.
 
 ### 8.3 Stock restore via DFU (only if the DFU bootloader is intact)
 
@@ -761,7 +808,8 @@ Guided runbook with exact commands for the current options:
 * Arduino Mega 2560 Rev3 datasheet (A000067): ICSP1 pinout section 5.4, JP5
   section 5.3. Official pinout diagram: ICSP1 location next to USB and
   PB3/PB1/PB2/PC1 pin mapping. Schematic `MEGA2560_Rev3e_sch.pdf` sheet 2:
-  ATmega16U2-MU, 16 MHz crystal, ICSP1 nets (MISO2/MOSI2/SCK2/RESET2, +5V,
+  ATmega16U2-MU, 16 MHz ceramic resonator `Y2` `CSTCE16M0V53-R0` (not a
+  quartz crystal), ICSP1 nets (MISO2/MOSI2/SCK2/RESET2, +5V,
   GND), 16U2 RESET pull-up/diode, PD7 "USB boot En" with RN3D 1 kohm to GND
   and DTR coupling to the 2560 reset via C7.
 * AVRISP mkII User Guide 42093B: connector pinout (Figure 2-3), pin 1 on the
@@ -779,34 +827,70 @@ Guided runbook with exact commands for the current options:
   `launch`, `--targets`, `--version`), `--suppress-bootloader-mem`; README
   notes on Windows drivers (WinUSB / libusb-win32 / Zadig).
 * Community reports (not primary): stock Arduino 16U2 fuses `0xEF` or `0xFF`,
-  `0xD9`, `0xF4`, lock `0xCF`; USB ID `03eb:2fef` "ATmega16U2 DFU" in DFU
+  `0xD9`, `0xF4`, lock `0xCF` (the 2026-12-24 bench board read lfuse `0xFF`,
+  hfuse `0xD9`, efuse `0xF4`, lock `0xFF`; see the bench baseline below);
+  USB ID
+  `03eb:2fef` "ATmega16U2 DFU" in DFU
   mode and `2341:0042` for the stock Mega 2560 R3 serial firmware; warm reset
   entering DFU while power-on runs the application.
-* Host tool: 206 unit tests and the 12-case hardware-free `self-test` pass;
-  real `avrdude` dry-run command lines printed correctly; `probe` without
-  hardware fails cleanly with `programmer_not_found` (verified against the
-  installed avrdude 8.3).
+* Firmware final T30 baseline: flash **7642/12288 B** application limit
+  (16384 total; `.text` ends 0x1DDA), static RAM **393/400 B** guard limit
+  (512 total; 7 B under guard; 119 B raw stack headroom; LTO=0 8170/393,
+  non-default `IN_FLUSH_MS=2` 7816/393), descriptor static check OK (3
+  strings, no serial, DPRAM 160/176 B), portable host tests **15200/0**, AVR
+  HAL simulation tests **3986/0**.
+* Host tool: **266 Python tests** (206 `update16u2` unit tests plus 60
+  benchmark-harness tests), 12-case hardware-free `self-test` pass and
+  `benchmark_bridge.py self-check` 8/8; real `avrdude` dry-run command lines
+  printed correctly. The benchmark harness `template` is `pending_hardware`
+  and `self-check` is simulated only, not hardware evidence.
+* Bench hardware baseline/backup (2026-12-24): stock flash/EEPROM/fuses
+  backed up under `backups\16u2-backup-20261224-143702\` (gitignored; flash
+  SHA-256 `1850cf5e…`), stock fuses read **LFUSE `0xFF`, HFUSE `0xD9`,
+  EFUSE `0xF4` (HWBE programmed), LOCK `0xFF`**; stock 4 KiB DFU bootloader
+  preserved (`0x3000-0x3FFF`, SHA-256 `e441d3c0…`); custom T30 image
+  flashed and readback-verified repeatedly; custom app enumerated as
+  `2341:0042` "MSP430Prog USB Bridge" (no serial string) on COM13/Windows 10
+  22H2 build 19045 `usbser.sys`.
+* Firmware hardware validation (2026-12-24): **E06 CLOSED** —
+  `benchmark-20261224-191634.json` `all_verified=true` (tx 500k host
+  99.972/device 100.142 kB/s; rx 500k 99.838/99.998; independent full-duplex
+  500k each way host 99.815/aggregate 199.629/device 99.98 kB/s; latency
+  mean 0.973 ms; counters 0), `benchmark-20261224-191725.json` 1,000,000 B
+  each way host 99.825/aggregate 199.649/device 99.98 kB/s, counters 0;
+  `measured_failed` is only the strict 100.0 host target. ECHO `duplex`
+  verified through 300k B and clock-drift-limited above ~300k (B15). **E07
+  PASS** — repeated 115200 avrdude `-c wiring` uploads, 57600/250000
+  pass-through echo with temporary 2560 sketches, 1200-baud touch
+  deassert/assert paths, 5 s idle timeout, virtual/OpenOCD-style coding
+  safety; `dfu-programmer`/FLIP not installed on bench host so the DFU-flash
+  tool path was not exercised. See
+  [hardware/bench-2026-12-24/README.md](hardware/bench-2026-12-24/README.md).
 
-### Pending real-hardware validation (no board or programmer was attached)
+### Remaining pending/partial hardware items
 
-* AVRISP mkII enumeration/driver on this Windows machine (`probe` against
-  real hardware with the default `--port usb`).
-* Actual stock fuse/lock bytes on the bench Mega 2560 R3 (confirm `lfuse`
-  `0xEF` vs `0xFF`) and that `probe` prints a Vtarget around 5 V.
-* Whether the default mkII ISP clock works; preferred `-B` value and real
-  execution time of `backup`, `flash`, `verify`, `restore` (16 KiB read/write,
-  512 B EEPROM) on the board.
-* Physical pin-1 marking/orientation of ICSP1 on the actual board revision.
-* End-to-end `flash` of the custom firmware, USB re-enumeration with the
-  custom CDC identity, 1 Mbaud link operation, and 1200-baud/upload
-  passthrough behavior (firmware workstream).
-* DFU entry by shorting ICSP1 pin 5-6, enumeration as `03eb:2fef`, Windows
-  driver binding, and `dfu-programmer`/FLIP flashing on the bench.
-* Restoring the stock board from the backup and confirming the stock Arduino
-  serial port returns.
+* E01 partial: physical board-revision/resonator marking not recorded (bench
+  record says second-hand Mega 2560 R3; fuse readback done).
+* E02 partial: enumeration/boot path/PING/throughput verified; scope-level
+  P0 register stress (SET_ADDRESS abort, halt queue, bus-reset race) not run.
+* E03 partial/open: overflow behavior software-tested/observed indirectly;
+  controlled hardware saturation and `SERIAL_STATE` driver-level check not
+  run.
+* E04 partial: EFUSE `0xF4`/HWBE read, stock DFU present at `0x3000-0x3FFF`,
+  ISP reset -> `03eb:2fef`, power cycle -> app observed; external/WDT reset
+  formal check and `dfu-programmer`/FLIP bench flashing open.
+* E05 open/hardware-dependent: 1 Mbaud link stable on one bench board;
+  temperature/second board/ceramic resonator tolerance (±0.25% manual
+  requirement) not tested.
+* D06 partial: 1 Mbaud full-duplex measured table recorded; bootloader
+  pass-through functionally validated (E07) but no pass-through throughput
+  table (harness rejects non-1M host line coding by design).
+* Physical pin-1 marking/orientation of ICSP1 on the actual board revision
+  not recorded; restoring the stock board from the backup not recorded.
 * Behavior after intentionally wrong fuses is documented but **not** tested on
   hardware (do not try SPIEN/RSTDISBL/DWEN mistakes on a board you care
-  about).
+  about). Suspend is accepted non-compliant (E08 closed) unless the owner
+  later authorizes implementation. See `docs/hardware/atmega16u2_reflash.md`.
 
 ---
 
@@ -856,7 +940,9 @@ Print or copy this and tick each item.
       read-back OK, "fuses and lock bits were not modified".
 - [ ] `verify <image> -B <clock>` reports all bytes match.
 - [ ] `probe` still shows the same fuses/lock as the backup.
-- [ ] Unplug/replug USB: custom device enumerates; firmware-specific checks
+- [ ] Unplug/replug USB: custom device enumerates as CDC ACM `2341:0042`
+      with manufacturer "MSP430Prog", product "MSP430Prog USB Bridge", no
+      serial string (`iSerialNumber=0`, 3 strings); firmware-specific checks
       (1 Mbaud link, host-MCU passthrough) performed per firmware docs.
 
 **DFU (optional)**

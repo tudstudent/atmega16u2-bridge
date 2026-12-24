@@ -10,8 +10,39 @@
  *   EP2  bulk OUT (0x02)     64 bytes          (PC -> 2560 payload)
  *   EP3  bulk IN  (0x83)     64 bytes          (2560 -> PC payload)
  *
- * VID/PID/bcdDevice come from fw_config.h.  To change the strings edit the
- * UTF-16LE tables at the end of this file (bLength = 2 + 2 * characters).
+ * Identity/compatibility risks (intentional defaults from fw_config.h):
+ *   - VID:PID defaults to 0x2341:0x0042 for Arduino Mega 2560 / IDE /
+ *     avrdude compatibility.  0x2341 is Arduino's USB-IF vendor ID; custom
+ *     products using it carry trademark/USB-IF and host-misidentification
+ *     risk, so changing the shipping identity needs explicit user approval.
+ *   - bcdDevice defaults to 0x0100, the same revision as the stock/historical
+ *     16U2 identity.  Hosts may cache driver/port state across custom
+ *     firmware updates; bumping it would distinguish custom firmware but
+ *     changes the default identity expected by tests and Arduino tooling.
+ *     It is kept at 0x0100 and can be overridden via
+ *     -DMSP430PROG_USB_BCD_DEVICE=0x0101u (see board_profile.h).
+ *   - Interface 0 protocol defaults to 0x01 ("AT commands (V.250)") for CDC
+ *     ACM driver compatibility (MSP430PROG_USB_INTERFACE_PROTOCOL in
+ *     board_profile.h).  Host modem services may send AT probes, which would
+ *     be forwarded to the 2560 UART like normal payload and could disturb an
+ *     MSP430Prog session.  Not changed here because driver matching may
+ *     depend on it; T23 documents the trade-off.
+ *
+ * Serial number (C01): iSerialNumber = 0 and string index 3 is absent.  The
+ * ATmega16U2 has no guaranteed-unique chip serial exposed to firmware, and
+ * EEPROM provisioning is outside this firmware's scope.  The previous fixed
+ * "MSP430Prog-0001" string made every board report the same identity, which
+ * collides in multi-board setups and can make the host reuse a cached
+ * port/driver association for the wrong board.  Returning no serial string
+ * avoids a false unique identity.  Consequence: the OS cannot create a
+ * stable per-board by-id name across USB ports; identify boards by physical
+ * USB port path (or per-port udev rule) instead.
+ *
+ * VID/PID/bcdDevice and string identity come from board_profile.h (included
+ * through fw_config.h).  String descriptors are LANGID (0), manufacturer
+ * "MSP430Prog" (1) and product "MSP430Prog USB Bridge" (2); an alternate
+ * board profile overrides the UTF-16LE byte lists and character counts
+ * together (bLength = 2 + 2 * characters).
  */
 #include "descriptors.h"
 #include "fw_config.h"
@@ -32,7 +63,7 @@ static const uint8_t PROGMEM desc_device[USB_DESC_DEVICE_LEN] = {
     (uint8_t)(MSP430PROG_USB_BCD_DEVICE >> 8),
     0x01u,                    /* iManufacturer */
     0x02u,                    /* iProduct */
-    0x03u,                    /* iSerialNumber */
+    0x00u,                    /* iSerialNumber = 0: no serial string (C01) */
     0x01u                     /* bNumConfigurations */
 };
 
@@ -53,7 +84,7 @@ static const uint8_t PROGMEM desc_config[USB_DESC_CONFIG_LEN] = {
     0x01u,                    /* bNumEndpoints */
     0x02u,                    /* bInterfaceClass = CDC control */
     0x02u,                    /* bInterfaceSubClass = ACM */
-    0x01u,                    /* bInterfaceProtocol = AT commands (V.250) */
+    MSP430PROG_USB_INTERFACE_PROTOCOL, /* default 0x01 = AT commands (V.250) */
     0x00u,                    /* iInterface */
 
     /* CDC header functional descriptor (5) */
@@ -94,34 +125,58 @@ static const uint8_t PROGMEM desc_config[USB_DESC_CONFIG_LEN] = {
     0x00u
 };
 
-/* String descriptor 0: LANGID English (United States). */
+/* String descriptor 0: LANGID (default English United States). */
 static const uint8_t PROGMEM desc_string_0[] = {
-    0x04u, 0x03u, 0x09u, 0x04u
+    0x04u, 0x03u,
+    (uint8_t)(USB_DESC_LANGID & 0xFFu),
+    (uint8_t)(USB_DESC_LANGID >> 8)
 };
 
-/* "MSP430Prog" (10 characters, 22 bytes). */
+/* Default "MSP430Prog" (10 characters, 22 bytes), from board_profile.h. */
 static const uint8_t PROGMEM desc_string_1[] = {
-    0x16u, 0x03u, 0x4Du, 0x00u, 0x53u, 0x00u, 0x50u, 0x00u, 0x34u, 0x00u,
-    0x33u, 0x00u, 0x30u, 0x00u, 0x50u, 0x00u, 0x72u, 0x00u, 0x6Fu, 0x00u,
-    0x67u, 0x00u
+    MSP430PROG_USB_MANUFACTURER_DESC
 };
 
-/* "MSP430Prog USB Bridge" (21 characters, 44 bytes). */
+/* Default "MSP430Prog USB Bridge" (21 characters, 44 bytes). */
 static const uint8_t PROGMEM desc_string_2[] = {
-    0x2Cu, 0x03u, 0x4Du, 0x00u, 0x53u, 0x00u, 0x50u, 0x00u, 0x34u, 0x00u,
-    0x33u, 0x00u, 0x30u, 0x00u, 0x50u, 0x00u, 0x72u, 0x00u, 0x6Fu, 0x00u,
-    0x67u, 0x00u, 0x20u, 0x00u, 0x55u, 0x00u, 0x53u, 0x00u, 0x42u, 0x00u,
-    0x20u, 0x00u, 0x42u, 0x00u, 0x72u, 0x00u, 0x69u, 0x00u, 0x64u, 0x00u,
-    0x67u, 0x00u, 0x65u, 0x00u
+    MSP430PROG_USB_PRODUCT_DESC
 };
 
-/* "MSP430Prog-0001" (15 characters, 32 bytes = 2 * EP0 MPS). */
-static const uint8_t PROGMEM desc_string_3[] = {
-    0x20u, 0x03u, 0x4Du, 0x00u, 0x53u, 0x00u, 0x50u, 0x00u, 0x34u, 0x00u,
-    0x33u, 0x00u, 0x30u, 0x00u, 0x50u, 0x00u, 0x72u, 0x00u, 0x6Fu, 0x00u,
-    0x67u, 0x00u, 0x2Du, 0x00u, 0x30u, 0x00u, 0x30u, 0x00u, 0x30u, 0x00u,
-    0x31u, 0x00u
-};
+/* No serial string: iSerialNumber = 0 (C01, see header comment). */
+
+/*
+ * Compile-time descriptor consistency checks (C18): the public length macros
+ * must agree with the actual initializer sizes, the configuration descriptor
+ * length must equal the sum of its sub-descriptors, string bLength fits one
+ * byte, and each string descriptor byte list must match its character count.
+ */
+_Static_assert(USB_DESC_DEVICE_LEN == 18u,
+               "device descriptor length macro must be 18");
+_Static_assert(USB_DESC_CONFIG_LEN == 67u,
+               "configuration descriptor length macro must be 67");
+_Static_assert(USB_DESC_STRING_COUNT == 3u,
+               "string descriptor count must be 3 (LANGID + manufacturer + product, no serial)");
+_Static_assert(sizeof(desc_device) == USB_DESC_DEVICE_LEN,
+               "device descriptor initializer length mismatch");
+_Static_assert(sizeof(desc_config) == USB_DESC_CONFIG_LEN,
+               "configuration descriptor initializer length mismatch");
+_Static_assert(USB_DESC_CONFIG_LEN ==
+                   (9u /* config */ + 9u /* interface 0 */ +
+                    5u /* CDC header */ + 4u /* CDC ACM */ +
+                    5u /* CDC union */ + 5u /* CDC call mgmt */ +
+                    7u /* EP1 IN */ + 9u /* interface 1 */ +
+                    7u /* EP2 OUT */ + 7u /* EP3 IN */),
+               "configuration descriptor length must equal its sub-descriptor sum");
+_Static_assert(sizeof(desc_string_0) == 4u,
+               "LANGID string descriptor must be 4 bytes");
+_Static_assert(sizeof(desc_string_1) ==
+                   2u + 2u * MSP430PROG_USB_MANUFACTURER_CHARS,
+               "manufacturer string descriptor bytes do not match its character count");
+_Static_assert(sizeof(desc_string_2) ==
+                   2u + 2u * MSP430PROG_USB_PRODUCT_CHARS,
+               "product string descriptor bytes do not match its character count");
+_Static_assert(sizeof(desc_string_1) <= 255u && sizeof(desc_string_2) <= 255u,
+               "string descriptor bLength must fit one byte");
 
 const uint8_t *usb_desc_device(uint16_t *len)
 {
@@ -143,7 +198,6 @@ const uint8_t *usb_desc_string(uint8_t index, uint16_t *len)
     case 0: p = desc_string_0; break;
     case 1: p = desc_string_1; break;
     case 2: p = desc_string_2; break;
-    case 3: p = desc_string_3; break;
     default: *len = 0; return 0;
     }
     *len = USB_DESC_READ(p);

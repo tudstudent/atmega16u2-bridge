@@ -25,6 +25,14 @@ void ring_clear_overflow(ring_t *r)
     r->overflow = 0;
 }
 
+uint8_t ring_take_overflow(ring_t *r)
+{
+    uint8_t overflow = r->overflow;
+
+    r->overflow = 0;
+    return overflow;
+}
+
 uint8_t ring_count(const ring_t *r)
 {
     return (uint8_t)((uint8_t)(r->head - r->tail) & r->mask);
@@ -35,6 +43,8 @@ uint8_t ring_free(const ring_t *r)
     return (uint8_t)(r->mask - ring_count(r));
 }
 
+/* Portable/test reference operations: see the ring.h note; the firmware
+ * hot paths inline their SPSC ring access so --gc-sections omits these. */
 uint8_t ring_push(ring_t *r, uint8_t b)
 {
     uint8_t next = (uint8_t)((uint8_t)(r->head + 1u) & r->mask);

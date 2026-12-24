@@ -1,0 +1,176 @@
+{
+  "schema": "atmega16u2-benchmark/1",
+  "tool": {
+    "name": "benchmark_bridge.py",
+    "version": "0.1.0"
+  },
+  "created_utc": "2026-12-24T16:02:21Z",
+  "status": "measured_failed",
+  "measurement_status": "hardware",
+  "label": "T27 small tx smoke",
+  "task": {
+    "id": "T18",
+    "covers": [
+      "B08",
+      "D06"
+    ],
+    "hardware_execution": "T24 / E06 (pending; this tool records, it does not claim results without hardware)"
+  },
+  "device": {
+    "board_revision": null,
+    "board_hash": null,
+    "firmware_image_path": "firmware\\build\\msp430prog_16u2.hex",
+    "image_sha256": "5e343ceac14f0f86281cbf9e5d4aa723e81a3e5a6f4b8641df4ebb5c9335e2f1",
+    "sketch_path": "host\\bench_2560\\bench_2560.ino",
+    "sketch_sha256": "e6494ab5e5be93f595ac903f9aaf16969efe49e366d9f0abbdebfbdff8dc6ca7",
+    "notes": null
+  },
+  "host": {
+    "os": "Windows-10-10.0.19045-SP0",
+    "system": "Windows",
+    "release": "10",
+    "python": "3.13.7",
+    "pyserial_available": true,
+    "pyserial_version": "3.5",
+    "port": "COM13",
+    "port_info": {
+      "device": "COM13",
+      "description": "USB Serial Device (COM13)",
+      "hwid": "USB VID:PID=2341:0042 SER= LOCATION=1-13.1",
+      "manufacturer": "Microsoft",
+      "product": null,
+      "vid": 9025,
+      "pid": 66,
+      "serial_number": "",
+      "location": "1-13.1",
+      "interface": null
+    },
+    "operating_mode": "probe_fixed_1mbaud",
+    "line_coding_note": "CDC line coding is virtual metadata; the physical 16U2<->2560 link is fixed at 1,000,000 baud 8N1. Never open at 115200 (bootloader pass-through).",
+    "host_baud": 1000000,
+    "link_baud": 1000000,
+    "framing": "8N1",
+    "serial_settings": {
+      "baudrate": 1000000,
+      "bytesize": 8,
+      "parity": "N",
+      "stopbits": 1,
+      "flow_control": "none"
+    },
+    "usb_scheduling_notes": null,
+    "driver_notes": null,
+    "host_notes": null,
+    "hardware_accessed": true
+  },
+  "config": {
+    "modes": [
+      "tx"
+    ],
+    "duration_s": 5.0,
+    "size_bytes": 4096,
+    "target_bytes_per_direction": 4096,
+    "warmup_s": 0.0,
+    "warmup_bytes_per_transfer": 0,
+    "payload_size_bytes": 1024,
+    "latency_samples": 200,
+    "timeout_s": 2.0,
+    "seed": 165,
+    "link_baud": 1000000,
+    "framing": "8N1"
+  },
+  "targets": {
+    "link_baud": 1000000,
+    "framing": "8N1",
+    "payload_Bps_per_direction": 100000,
+    "payload_kBps_per_direction": 100.0,
+    "payload_kBps_aggregate": 200.0,
+    "usb_64B_per_1ms_frame_Bps_per_direction": 64000,
+    "usb_64B_per_1ms_frame_kBps_per_direction": 64.0,
+    "note": "One 64-byte USB bulk packet per 1 ms frame is only 64 kB/s, below the 100 kB/s UART line rate; measured host scheduling must be recorded."
+  },
+  "results": {
+    "throughput": [
+      {
+        "mode": "tx",
+        "direction": "pc_to_mcu",
+        "payload_bytes": 4096,
+        "payload_bytes_each_direction": 4096,
+        "aggregate_payload_bytes": 4096,
+        "host_elapsed_s": 0.042699,
+        "device_elapsed_ms": 40.768,
+        "kBps": 95.927,
+        "aggregate_kBps": null,
+        "device_kBps": 100.471,
+        "target_kBps": 100.0,
+        "target_aggregate_kBps": null,
+        "target_met": false,
+        "verified": true,
+        "simulated": false,
+        "got": 4096,
+        "expected_sum16": 63495,
+        "device_sum16": 63495,
+        "errors": {
+          "device_rx_overflow": 0,
+          "device_framing": 0,
+          "device_parity": 0,
+          "device_data_overrun": 0,
+          "host_read_errors": 0,
+          "host_write_errors": 0,
+          "mismatch_count": 0
+        },
+        "notes": [
+          "PC -> 2560 sink transfer; reverse direction idle except command/response."
+        ]
+      }
+    ],
+    "latency": null,
+    "warmup": {
+      "performed": false,
+      "seconds_requested": 0.0,
+      "bytes_per_transfer": 0,
+      "error": null
+    },
+    "errors": {}
+  },
+  "verdict": {
+    "hardware_evidence": true,
+    "all_verified": true,
+    "target_met": false,
+    "note": "Hardware run did not pass all verification/target checks; see results."
+  },
+  "limitations": [
+    "Target is the locked fixed 1,000,000 baud 8N1 full-duplex link: 100 kB/s (100,000 B/s) each direction, 200 kB/s aggregate. kB/s is decimal (1000 B/s).",
+    "USB full-speed bulk 64-byte packet model: if the host services only one 64-byte packet per 1 ms USB frame, one direction is limited to 64 kB/s (64,000 B/s), below the 100 kB/s UART line rate. Record host OS/driver/USB scheduling and whether multiple bulk transactions occur per frame.",
+    "Latency is host round-trip time (RTT). It includes the 16U2's MSP430PROG_IN_FLUSH_MS partial-packet flush timer (default 1 ms) and USB frame scheduling; one-way latency is not measured without synchronized clocks.",
+    "CDC SERIAL_STATE OverRun/error notifications are not exposed through pyserial. Overflow/framing/parity counters are recorded when the 2560 reference sketch reports them; protocol count/checksum verification detects loss/corruption. Use a USB analyzer or host driver counters to observe the 16U2 SERIAL_STATE OverRun bit separately.",
+    "The benchmark uses the reference ATmega2560 sketch in host/bench_2560/bench_2560.ino; results characterize the bridge link with that test peer, not MSP430Prog application-level behaviour.",
+    "CPU/main-loop timing and UART TX scope checks need external bench instrumentation (scope/logic analyzer) and are not measured by this serial harness; record such observations in the device/host notes.",
+    "Bootloader pass-through (115200/other whitelisted baud, DTR reset) is a separate bench path. This harness deliberately rejects non-1,000,000 host line coding and records probe-mode 1 Mbaud results only; do not relabel a probe run as a pass-through measurement.",
+    "No 16U2/2560 firmware behaviour is changed by this harness; record board revision, 16U2 image SHA-256, sketch SHA-256 and host OS/driver/USB scheduling notes with every run."
+  ],
+  "invocation": {
+    "argv": [
+      "run",
+      "--port",
+      "COM13",
+      "--mode",
+      "tx",
+      "--size",
+      "4096",
+      "--warmup",
+      "0",
+      "--timeout",
+      "2",
+      "--out-dir",
+      "docs\\hardware\\bench-2026-12-24",
+      "--label",
+      "T27 small tx smoke",
+      "--image",
+      "firmware/build/msp430prog_16u2.hex",
+      "--sketch",
+      "host/bench_2560/bench_2560.ino",
+      "--quiet"
+    ],
+    "command": "python host/benchmark_bridge.py run --port COM13 --mode tx --size 4096 --warmup 0 --timeout 2 --out-dir docs\\hardware\\bench-2026-12-24 --label \"T27 small tx smoke\" --image firmware/build/msp430prog_16u2.hex --sketch host/bench_2560/bench_2560.ino --quiet"
+  }
+}
