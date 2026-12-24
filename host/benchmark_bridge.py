@@ -159,7 +159,7 @@ LIMITATIONS_COMMON = (
     "(64,000 B/s), below the 100 kB/s UART line rate. Record host OS/driver/"
     "USB scheduling and whether multiple bulk transactions occur per frame.",
     "Latency is host round-trip time (RTT). It includes the 16U2's "
-    "MSP430PROG_IN_FLUSH_MS partial-packet flush timer (default 1 ms) and USB "
+    "BRIDGE_IN_FLUSH_MS partial-packet flush timer (default 1 ms) and USB "
     "frame scheduling; one-way latency is not measured without synchronized "
     "clocks.",
     "CDC SERIAL_STATE OverRun/error notifications are not exposed through "
@@ -169,7 +169,7 @@ LIMITATIONS_COMMON = (
     "observe the 16U2 SERIAL_STATE OverRun bit separately.",
     "The benchmark uses the reference ATmega2560 sketch in "
     "host/bench_2560/bench_2560.ino; results characterize the bridge link with "
-    "that test peer, not MSP430Prog application-level behaviour.",
+    "that test peer, not application-level behaviour.",
     "CPU/main-loop timing and UART TX scope checks need external bench "
     "instrumentation (scope/logic analyzer) and are not measured by this "
     "serial harness; record such observations in the device/host notes.",
@@ -2046,7 +2046,7 @@ def render_markdown(record: Mapping[str, Any]) -> str:
         )
         lines.append("")
         lines.append(
-            "RTT includes the 16U2 `MSP430PROG_IN_FLUSH_MS` partial-packet flush timer (default 1 ms) "
+            "RTT includes the 16U2 `BRIDGE_IN_FLUSH_MS` partial-packet flush timer (default 1 ms) "
             "and USB frame scheduling. One-way latency is not measured."
         )
     else:

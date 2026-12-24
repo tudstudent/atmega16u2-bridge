@@ -48,7 +48,8 @@ keeping Arduino-compatible USB identity and bootloader-upload compatibility.
 bootloader pass-through; the 16U2's 6-pin ICSP header and stock DFU
 bootloader; and GPL-3.0-or-later licensing. **What callers must know:** the
 normal application link is fixed at 1 Mbaud on the wire, so the 2560
-application must use 1 Mbaud (MSP430Prog's 2560 firmware defaults to
+application must use 1 Mbaud (MSP430Prog's 2560 firmware, a downstream
+consumer in a separate repository, defaults to its own
 `MSP430PROG_HOST_BAUD=1000000UL`; fallback for stock 16U2 firmware is
 `-DMSP430PROG_HOST_BAUD=460800`). Host tools that only set a virtual line
 coding (e.g. OpenOCD at 460800) can still reach the fixed-rate probe link,
@@ -134,6 +135,14 @@ firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
   **ACCEPTED (A-D OK)**, flashed/readback-verified, enumerated on Windows as
   `ATmega16U2 USB Bridge` (COM13), and smoke-tested (500,000 B independent
   full-duplex verified, zero counters, `benchmark-20261224-222956.json`).
+  T35 renamed the internal compile-time macro namespace `MSP430PROG_*` ->
+  neutral `BRIDGE_*` (code, tests, tools, profiles and active docs) and
+  neutralized the remaining seed attribution comments; it is **ACCEPTED
+  (A-D OK; tracked diff `49c71052…`)** with byte-identical default/profile
+  firmware binaries (no reflash/power-cycle needed)
+  (default hex SHA-256 `7248f3aa…`, `USB_PROFILE=msp430prog` `6a2f339f…`,
+  `USB_PROFILE=atmegaprog` `91678459…`). The legacy MSP430Prog USB identity
+  is only the build-time `USB_PROFILE=msp430prog` profile, not the default.
 - `firmware/` builds for ATmega16U2 with avr-gcc 7.3. Default build flags are
   `-Os -flto`, except `src/avr_uart.c` which is built with `-O2 -fno-lto`
   (naked RX/TX ISR symbols and the TX ISR hot path); `make LTO=0` disables
@@ -162,11 +171,14 @@ firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
   `USB_PROFILE=atmegaprog` (run `make clean` when switching profiles). VID/PID
   `0x2341:0x0042`, bcdDevice `0x0100`, interface protocol `0x01` are intentional
   Arduino-compatibility defaults with documented trademark/host-probing risk
-  (see `BRIDGE_FIRMWARE.md` section 4). The historical 2026-12-24 T30 bench
-  image and raw bench records predate this rebrand and used the legacy
-  MSP430Prog strings and `msp430prog_16u2.hex` artifact path; only descriptor
-  string bytes changed, and `USB_PROFILE=msp430prog` rebuilds that legacy image
-  with the same SHA-256 (`6a2f339f…`). Protocol behaviour includes
+  (see `BRIDGE_FIRMWARE.md` section 4). All bridge firmware/test/tool
+  configuration macros use the neutral `BRIDGE_*` namespace (T35); the
+  legacy `MSP430Prog` identity is only the build-time
+  `USB_PROFILE=msp430prog` profile, not the default. The historical
+  2026-12-24 T30 bench image and raw bench records predate this rebrand and
+  used the legacy MSP430Prog strings and `msp430prog_16u2.hex` artifact path;
+  only descriptor string bytes changed, and `USB_PROFILE=msp430prog` rebuilds
+  that legacy image with the same SHA-256 (`6a2f339f…`). Protocol behaviour includes
   configured-state request gating, uniform `min(reply, wLength)` reads,
   initial DCD|DSR `SERIAL_STATE` notification on configuration, virtual
   1.5-stop acceptance, reserved-bit rejection and full reset of bridge state
@@ -271,9 +283,11 @@ firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
   verified transfers), `docs/suspend_and_hwb_policy.md` (A19/E08 accepted
   non-compliant USB suspend; A18 HWB/PD7 reset truth with EFUSE `0xF4`
   observed, external/WDT formal check still open).
-- MSP430Prog's ATmega2560 firmware defaults to
-  `MSP430PROG_HOST_BAUD=1000000UL` to match this bridge (stock-16U2 fallback:
-  build with `-DMSP430PROG_HOST_BAUD=460800`).
+- MSP430Prog's ATmega2560 firmware (downstream consumer, separate
+  repository) defaults to its own `MSP430PROG_HOST_BAUD=1000000UL` to match
+  this bridge (stock-16U2 fallback: build with
+  `-DMSP430PROG_HOST_BAUD=460800`). That macro is owned by the downstream
+  MSP430Prog 2560 firmware, not part of this bridge's `BRIDGE_*` namespace.
 
 ## Structural limitations (summary; details in `BRIDGE_FIRMWARE.md` section 10)
 

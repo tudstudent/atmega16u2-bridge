@@ -1,15 +1,15 @@
 /*
  * Host-test stub for <avr/io.h>.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * Redirects the ATmega16U2 SFRs used by avr_usb.c / avr_uart.c to the
  * bounded register model in host-tests/avr_sim.c.  Bit positions follow
  * avr-libc iom16u2.h / datasheet 7799 so register masks in firmware and
  * tests match the real device.
  */
-#ifndef MSP430PROG_HOST_STUB_AVR_IO_H
-#define MSP430PROG_HOST_STUB_AVR_IO_H
+#ifndef BRIDGE_HOST_STUB_AVR_IO_H
+#define BRIDGE_HOST_STUB_AVR_IO_H
 
 #include <stdint.h>
 #include "../../avr_sim.h"
@@ -100,4 +100,4 @@
 #define UEBCLX (*avr_sim_uebclx())
 #define UEDATX (*avr_sim_uedatx())
 
-#endif /* MSP430PROG_HOST_STUB_AVR_IO_H */
+#endif /* BRIDGE_HOST_STUB_AVR_IO_H */

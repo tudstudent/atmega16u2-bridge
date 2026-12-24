@@ -2,7 +2,7 @@
  * test_avr_hal.c - bounded host simulation tests for the AVR HAL/main-facing
  * register layer (avr_usb.c and avr_uart.c).
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * These tests compile the real firmware avr_usb.c and avr_uart.c against the
  * small SFR/FIFO model in avr_sim.c and the stub headers under

@@ -59,7 +59,7 @@ implemented in `avr_uart.c`, `avr_usb.c`, `usb_cdc_proto.c` and `main.c`.
 #### 2560 -> PC (USART1 RX ring -> EP3 bulk IN)
 
 * USART1 RX ISR pushes each received byte into the 128-byte RX ring
-  (`MSP430PROG_RX_RING_SIZE=128`, 127 usable bytes = **1.27 ms** at
+  (`BRIDGE_RX_RING_SIZE=128`, 127 usable bytes = **1.27 ms** at
   1 Mbaud/100 kB/s). EP3 has one 64-byte IN bank (`EP3 64x1`), which the main
   loop fills when the bank is free (`TXINI`). If a packet is armed in EP3
   and the host stops taking IN transfers, the 16U2 can hold at most **127 B

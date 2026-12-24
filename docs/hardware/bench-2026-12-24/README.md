@@ -41,9 +41,19 @@ are preserved as generated and are not hand-edited.
   `host.os = Windows-10-10.0.19045-SP0` is authoritative (host is Windows 10
   22H2 build 19045). Raw records are preserved as generated and are not
   hand-edited.
+- **Namespace note (T35):** the raw preserved records mention the historical
+  compile-time macro name `MSP430PROG_IN_FLUSH_MS` in their generated
+  limitations text; T35 renamed the internal macro namespace to neutral
+  `BRIDGE_*`, so the current name is `BRIDGE_IN_FLUSH_MS`. Functional
+  behavior is unchanged and the default/profile firmware images remain
+  byte-identical; raw records are not edited.
 - Harness: `host/benchmark_bridge.py` SHA-256
-  `E0BD8B18CD7BD209F8317E6325B9AA75530E1BE699544471F3C5D7B7F253DCDB`
-  (T31 acceptance tracked diff `8bd4091c0d9d9e5a76d2b82390009199c80f04f1`).
+  `92E4375B51956D800B10B86812A9A4965DA4E75384A3C7DB9C884F367CC90FEE`
+  (T35 docstring-only rename of `MSP430PROG_IN_FLUSH_MS` ->
+  `BRIDGE_IN_FLUSH_MS` and neutral application wording; pre-T35 hash
+  `E0BD8B18CD7BD209F8317E6325B9AA75530E1BE699544471F3C5D7B7F253DCDB`,
+  T31 acceptance tracked diff `8bd4091c0d9d9e5a76d2b82390009199c80f04f1`;
+  raw records only store tool name/version `0.1.0`, not the harness hash).
 - Fixed link contract: 1,000,000 baud 8N1 full duplex, target 100 kB/s
   decimal each direction / 200 kB/s aggregate.
 
@@ -85,7 +95,7 @@ smokes, `160221`/`160250`/`160252` T27 4 KiB tx/rx/duplex smokes,
   cycles) are disassembly figures, not bench throughput measurements. No
   scope/USB-analyzer per-frame transaction counts were recorded.
 - Results characterize the bridge link with the reference benchmark sketch,
-  not MSP430Prog application behavior; bootloader pass-through is validated
+  not application-level behavior; bootloader pass-through is validated
   separately (E07: uploads and 57600/250000 echo/1200 touch/timeout/virtual
   coding safety; the 1 Mbaud harness intentionally rejects non-1M host line
   coding and records no pass-through throughput table).

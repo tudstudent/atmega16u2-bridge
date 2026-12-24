@@ -12,26 +12,26 @@
  * any later profile macro definitions still take precedence.  The 10/21
  * character counts and UTF-16LE byte lists match the original identity.
  */
-#ifndef MSP430PROG_PROFILES_MSP430PROG_H
-#define MSP430PROG_PROFILES_MSP430PROG_H
+#ifndef BRIDGE_PROFILES_MSP430_LEGACY_H
+#define BRIDGE_PROFILES_MSP430_LEGACY_H
 
-#ifndef MSP430PROG_USB_MANUFACTURER_CHARS
-#define MSP430PROG_USB_MANUFACTURER_CHARS 10u
+#ifndef BRIDGE_USB_MANUFACTURER_CHARS
+#define BRIDGE_USB_MANUFACTURER_CHARS 10u
 #endif
-#ifndef MSP430PROG_USB_MANUFACTURER_DESC
-#define MSP430PROG_USB_MANUFACTURER_DESC \
-    (uint8_t)(2u + 2u * (MSP430PROG_USB_MANUFACTURER_CHARS)), 0x03u, \
+#ifndef BRIDGE_USB_MANUFACTURER_DESC
+#define BRIDGE_USB_MANUFACTURER_DESC \
+    (uint8_t)(2u + 2u * (BRIDGE_USB_MANUFACTURER_CHARS)), 0x03u, \
     0x4Du, 0x00u, 0x53u, 0x00u, 0x50u, 0x00u, 0x34u, 0x00u, \
     0x33u, 0x00u, 0x30u, 0x00u, 0x50u, 0x00u, 0x72u, 0x00u, \
     0x6Fu, 0x00u, 0x67u, 0x00u
 #endif
 
-#ifndef MSP430PROG_USB_PRODUCT_CHARS
-#define MSP430PROG_USB_PRODUCT_CHARS 21u
+#ifndef BRIDGE_USB_PRODUCT_CHARS
+#define BRIDGE_USB_PRODUCT_CHARS 21u
 #endif
-#ifndef MSP430PROG_USB_PRODUCT_DESC
-#define MSP430PROG_USB_PRODUCT_DESC \
-    (uint8_t)(2u + 2u * (MSP430PROG_USB_PRODUCT_CHARS)), 0x03u, \
+#ifndef BRIDGE_USB_PRODUCT_DESC
+#define BRIDGE_USB_PRODUCT_DESC \
+    (uint8_t)(2u + 2u * (BRIDGE_USB_PRODUCT_CHARS)), 0x03u, \
     0x4Du, 0x00u, 0x53u, 0x00u, 0x50u, 0x00u, 0x34u, 0x00u, \
     0x33u, 0x00u, 0x30u, 0x00u, 0x50u, 0x00u, 0x72u, 0x00u, \
     0x6Fu, 0x00u, 0x67u, 0x00u, 0x20u, 0x00u, 0x55u, 0x00u, \
@@ -40,4 +40,4 @@
     0x65u, 0x00u
 #endif
 
-#endif /* MSP430PROG_PROFILES_MSP430PROG_H */
+#endif /* BRIDGE_PROFILES_MSP430_LEGACY_H */

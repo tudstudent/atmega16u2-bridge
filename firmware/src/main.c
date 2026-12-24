@@ -1,13 +1,14 @@
 /*
- * main.c - MSP430Prog ATmega16U2 USB bridge firmware.
+ * main.c - ATmega16U2 USB bridge firmware.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  *   PC USB  <->  ATmega16U2 CDC ACM  <->  USART1 (PD2/PD3, 1k)  <->
  *   ATmega2560 USART0 (PE0/PE1)
  *
  * Probe mode (default): UART1 runs at a fixed 1,000,000 8N1 (U2X=0, UBRR=0),
- * matching MSP430PROG_HOST_BAUD 1000000 in src/config.h.  Host line coding is
+ * matching the MSP430Prog 2560 firmware default host baud 1000000 in its
+ * src/config.h.  Host line coding is
  * virtual.  DTR/RTS are ignored and PD7 (the 2560 DTR coupling capacitor
  * driver) stays high.
  *
@@ -35,22 +36,22 @@ usb_cdc_t g_usb;
  * PD7 = DTR/HWB output (through C7/RESET-EN to the 2560 RESET),
  * PD5 = TX LED (host -> 2560), PD4 = RX LED (2560 -> host); LEDs are
  * active low on the Mega 2560. */
-#define PIN_DTR MSP430PROG_PIN_DTR
-#define PIN_LED_TX MSP430PROG_PIN_LED_TX
-#define PIN_LED_RX MSP430PROG_PIN_LED_RX
-#define IO_PORT MSP430PROG_IO_PORT
-#define IO_DDR MSP430PROG_IO_DDR
+#define PIN_DTR BRIDGE_PIN_DTR
+#define PIN_LED_TX BRIDGE_PIN_LED_TX
+#define PIN_LED_RX BRIDGE_PIN_LED_RX
+#define IO_PORT BRIDGE_IO_PORT
+#define IO_DDR BRIDGE_IO_DDR
 
-_Static_assert(MSP430PROG_PIN_DTR != 0u && MSP430PROG_PIN_LED_TX != 0u &&
-                   MSP430PROG_PIN_LED_RX != 0u,
+_Static_assert(BRIDGE_PIN_DTR != 0u && BRIDGE_PIN_LED_TX != 0u &&
+                   BRIDGE_PIN_LED_RX != 0u,
                "board profile pins must be non-zero bit masks");
-_Static_assert((MSP430PROG_PIN_DTR & MSP430PROG_PIN_LED_TX) == 0u &&
-                   (MSP430PROG_PIN_DTR & MSP430PROG_PIN_LED_RX) == 0u &&
-                   (MSP430PROG_PIN_LED_TX & MSP430PROG_PIN_LED_RX) == 0u,
+_Static_assert((BRIDGE_PIN_DTR & BRIDGE_PIN_LED_TX) == 0u &&
+                   (BRIDGE_PIN_DTR & BRIDGE_PIN_LED_RX) == 0u &&
+                   (BRIDGE_PIN_LED_TX & BRIDGE_PIN_LED_RX) == 0u,
                "board profile DTR/LED pins must be distinct bits");
-_Static_assert((MSP430PROG_PIN_DTR & (MSP430PROG_PIN_DTR - 1u)) == 0u &&
-                   (MSP430PROG_PIN_LED_TX & (MSP430PROG_PIN_LED_TX - 1u)) == 0u &&
-                   (MSP430PROG_PIN_LED_RX & (MSP430PROG_PIN_LED_RX - 1u)) == 0u,
+_Static_assert((BRIDGE_PIN_DTR & (BRIDGE_PIN_DTR - 1u)) == 0u &&
+                   (BRIDGE_PIN_LED_TX & (BRIDGE_PIN_LED_TX - 1u)) == 0u &&
+                   (BRIDGE_PIN_LED_RX & (BRIDGE_PIN_LED_RX - 1u)) == 0u,
                "board profile DTR/LED pins must each be a single bit");
 
 static volatile uint16_t s_ms;
@@ -106,17 +107,17 @@ static void gpio_init(void)
 static void timer_init(void)
 {
     /* CTC mode, clk/64: 16 MHz / 64 = 250 kHz, 250 counts = 1 ms.
-     * MSP430PROG_TIME_TICKS_PER_MS comes from fw_config.h and ties OCR0A,
+     * BRIDGE_TIME_TICKS_PER_MS comes from fw_config.h and ties OCR0A,
      * the prescaler and the sub-ms phase passed to the bulk-IN packetizer
      * together.  Keep the clock stopped while setting TOP/count, clear any
      * stale flags (TIFR0 is write-1-to-clear, manual 15.9.7 p.107) before
      * enabling the match interrupt, and start the clock last so the first
      * tick is a full 1 ms away instead of an immediate spurious OCF0A. */
-    _Static_assert(MSP430PROG_TIMER0_PRESCALE == 64UL,
+    _Static_assert(BRIDGE_TIMER0_PRESCALE == 64UL,
                    "Timer0 prescaler must match CS01|CS00 clk/64");
     TCCR0A = (1u << WGM01);
     TCCR0B = 0;
-    OCR0A = (uint8_t)(MSP430PROG_TIME_TICKS_PER_MS - 1UL);
+    OCR0A = (uint8_t)(BRIDGE_TIME_TICKS_PER_MS - 1UL);
     TCNT0 = 0;
     TIFR0 = (uint8_t)((1u << OCF0A) | (1u << OCF0B) | (1u << TOV0));
     TIMSK0 = (1u << OCIE0A);

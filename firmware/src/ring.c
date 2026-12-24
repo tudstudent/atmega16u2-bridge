@@ -1,7 +1,7 @@
 /*
  * ring.c - single-producer/single-consumer byte ring buffer.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  */
 #include "ring.h"
 

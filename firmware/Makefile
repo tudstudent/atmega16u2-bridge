@@ -22,8 +22,8 @@
 #   make flash-dfu DFU_PROGRAMMER=dfu-programmer
 #
 # Board profile / build overrides (defaults live in src/board_profile.h):
-#   make EXTRA_CFLAGS="-DMSP430PROG_USB_BCD_DEVICE=0x0101u"
-#   make CPPFLAGS="-DMSP430PROG_USB_VID=0x1209u -DMSP430PROG_USB_PID=0x4301u"
+#   make EXTRA_CFLAGS="-DBRIDGE_USB_BCD_DEVICE=0x0101u"
+#   make CPPFLAGS="-DBRIDGE_USB_VID=0x1209u -DBRIDGE_USB_PID=0x4301u"
 #   make BOARD_PROFILE=path/to/my_board.h
 #   make clean && make USB_PROFILE=msp430prog   # legacy MSP430Prog identity
 #   make clean && make USB_PROFILE=atmegaprog   # ATmegaProg identity

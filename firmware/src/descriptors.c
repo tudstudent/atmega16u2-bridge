@@ -20,9 +20,9 @@
  *     firmware updates; bumping it would distinguish custom firmware but
  *     changes the default identity expected by tests and Arduino tooling.
  *     It is kept at 0x0100 and can be overridden via
- *     -DMSP430PROG_USB_BCD_DEVICE=0x0101u (see board_profile.h).
+ *     -DBRIDGE_USB_BCD_DEVICE=0x0101u (see board_profile.h).
  *   - Interface 0 protocol defaults to 0x01 ("AT commands (V.250)") for CDC
- *     ACM driver compatibility (MSP430PROG_USB_INTERFACE_PROTOCOL in
+ *     ACM driver compatibility (BRIDGE_USB_INTERFACE_PROTOCOL in
  *     board_profile.h).  Host modem services may send AT probes, which would
  *     be forwarded to the 2560 UART like normal payload and could disturb an
  *     application session.  Not changed here because driver matching may
@@ -57,12 +57,12 @@ static const uint8_t PROGMEM desc_device[USB_DESC_DEVICE_LEN] = {
     0x00u,                    /* bDeviceSubClass */
     0x00u,                    /* bDeviceProtocol */
     USB_CDC_EP0_MPS,          /* bMaxPacketSize0 */
-    (uint8_t)(MSP430PROG_USB_VID & 0xFFu),
-    (uint8_t)(MSP430PROG_USB_VID >> 8),
-    (uint8_t)(MSP430PROG_USB_PID & 0xFFu),
-    (uint8_t)(MSP430PROG_USB_PID >> 8),
-    (uint8_t)(MSP430PROG_USB_BCD_DEVICE & 0xFFu),
-    (uint8_t)(MSP430PROG_USB_BCD_DEVICE >> 8),
+    (uint8_t)(BRIDGE_USB_VID & 0xFFu),
+    (uint8_t)(BRIDGE_USB_VID >> 8),
+    (uint8_t)(BRIDGE_USB_PID & 0xFFu),
+    (uint8_t)(BRIDGE_USB_PID >> 8),
+    (uint8_t)(BRIDGE_USB_BCD_DEVICE & 0xFFu),
+    (uint8_t)(BRIDGE_USB_BCD_DEVICE >> 8),
     0x01u,                    /* iManufacturer */
     0x02u,                    /* iProduct */
     0x00u,                    /* iSerialNumber = 0: no serial string (C01) */
@@ -86,7 +86,7 @@ static const uint8_t PROGMEM desc_config[USB_DESC_CONFIG_LEN] = {
     0x01u,                    /* bNumEndpoints */
     0x02u,                    /* bInterfaceClass = CDC control */
     0x02u,                    /* bInterfaceSubClass = ACM */
-    MSP430PROG_USB_INTERFACE_PROTOCOL, /* default 0x01 = AT commands (V.250) */
+    BRIDGE_USB_INTERFACE_PROTOCOL, /* default 0x01 = AT commands (V.250) */
     0x00u,                    /* iInterface */
 
     /* CDC header functional descriptor (5) */
@@ -136,12 +136,12 @@ static const uint8_t PROGMEM desc_string_0[] = {
 
 /* Default "ATmega16U2" (10 characters, 22 bytes), from board_profile.h. */
 static const uint8_t PROGMEM desc_string_1[] = {
-    MSP430PROG_USB_MANUFACTURER_DESC
+    BRIDGE_USB_MANUFACTURER_DESC
 };
 
 /* Default "ATmega16U2 USB Bridge" (21 characters, 44 bytes). */
 static const uint8_t PROGMEM desc_string_2[] = {
-    MSP430PROG_USB_PRODUCT_DESC
+    BRIDGE_USB_PRODUCT_DESC
 };
 
 /* No serial string: iSerialNumber = 0 (C01, see header comment). */
@@ -172,10 +172,10 @@ _Static_assert(USB_DESC_CONFIG_LEN ==
 _Static_assert(sizeof(desc_string_0) == 4u,
                "LANGID string descriptor must be 4 bytes");
 _Static_assert(sizeof(desc_string_1) ==
-                   2u + 2u * MSP430PROG_USB_MANUFACTURER_CHARS,
+                   2u + 2u * BRIDGE_USB_MANUFACTURER_CHARS,
                "manufacturer string descriptor bytes do not match its character count");
 _Static_assert(sizeof(desc_string_2) ==
-                   2u + 2u * MSP430PROG_USB_PRODUCT_CHARS,
+                   2u + 2u * BRIDGE_USB_PRODUCT_CHARS,
                "product string descriptor bytes do not match its character count");
 _Static_assert(sizeof(desc_string_1) <= 255u && sizeof(desc_string_2) <= 255u,
                "string descriptor bLength must fit one byte");

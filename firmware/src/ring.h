@@ -1,7 +1,7 @@
 /*
  * ring.h - single-producer/single-consumer byte ring buffer.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * The buffer holds SIZE - 1 bytes (one slot is reserved to tell full from
  * empty).  SIZE must be a power of two and <= 128 so that the head and tail
@@ -9,8 +9,8 @@
  * The producer alone writes head, the consumer alone writes tail; overflow
  * counts bytes the producer could not store.
  */
-#ifndef MSP430PROG_RING_H
-#define MSP430PROG_RING_H
+#ifndef BRIDGE_RING_H
+#define BRIDGE_RING_H
 
 #include <stdint.h>
 
@@ -51,4 +51,4 @@ uint8_t ring_push_buf(ring_t *r, const uint8_t *src, uint8_t len);
 /* Pop up to max bytes; returns the number copied. */
 uint8_t ring_pop_buf(ring_t *r, uint8_t *dst, uint8_t max);
 
-#endif /* MSP430PROG_RING_H */
+#endif /* BRIDGE_RING_H */

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check ATmega16U2 firmware size against the Mega 2560 budget.
 
-Part of MSP430Prog, GPL-3.0-or-later.
+Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
 
 Flash: the top 4 KiB (0x3000-0x3FFF) holds the stock Atmel DFU bootloader,
 so the application must stay at or below 12288 bytes of the 16384 available.

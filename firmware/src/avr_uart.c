@@ -1,7 +1,7 @@
 /*
  * avr_uart.c - USART1 driver for the ATmega16U2 <-> ATmega2560 link.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * RX is interrupt driven (USART1_RX_vect) into the RX ring (ISR producer,
  * main consumer); the RX ISR inlines a specialized producer-side push for
@@ -20,19 +20,19 @@
 #include "mode_sel.h"
 #include "usb_cdc_proto.h"
 
-static uint8_t s_rx_storage[MSP430PROG_RX_RING_SIZE];
-static uint8_t s_tx_storage[MSP430PROG_TX_RING_SIZE];
+static uint8_t s_rx_storage[BRIDGE_RX_RING_SIZE];
+static uint8_t s_tx_storage[BRIDGE_TX_RING_SIZE];
 ring_t g_uart_rx_ring;
 ring_t g_uart_tx_ring;
 
 /* Ring storage must match the configured sizes and fit ring_init()'s
  * uint8_t size argument (indices/mask are uint8_t). */
-_Static_assert(sizeof(s_rx_storage) == MSP430PROG_RX_RING_SIZE,
+_Static_assert(sizeof(s_rx_storage) == BRIDGE_RX_RING_SIZE,
                "RX ring storage size mismatch");
-_Static_assert(sizeof(s_tx_storage) == MSP430PROG_TX_RING_SIZE,
+_Static_assert(sizeof(s_tx_storage) == BRIDGE_TX_RING_SIZE,
                "TX ring storage size mismatch");
-_Static_assert(MSP430PROG_RX_RING_SIZE <= 255u &&
-                   MSP430PROG_TX_RING_SIZE <= 255u,
+_Static_assert(BRIDGE_RX_RING_SIZE <= 255u &&
+                   BRIDGE_TX_RING_SIZE <= 255u,
                "ring size must fit ring_init() uint8_t size argument");
 #if defined(__AVR__)
 /* The AVR RX/TX ISR inline asm addresses ring fields as s_*_ring+2..+5
@@ -98,7 +98,7 @@ static void uart_apply(uint32_t baud)
 
     if (!mode_sel_baud_params(baud, &u2x, &ubrr)) {
         /* Should not happen; fall back to the exact probe rate. */
-        (void)mode_sel_baud_params(MSP430PROG_PROBE_BAUD, &u2x, &ubrr);
+        (void)mode_sel_baud_params(BRIDGE_PROBE_BAUD, &u2x, &ubrr);
     }
 
     /*
@@ -239,22 +239,22 @@ void uart_tx_flush(void)
  *     event because writing UDR1 clears UDRE1 in hardware.
  */
 #if defined(__AVR__)
-#if MSP430PROG_TX_RING_SIZE == 128u
+#if BRIDGE_TX_RING_SIZE == 128u
 #define TX_ISR_RING_MASK_STR "127"
-#elif MSP430PROG_TX_RING_SIZE == 64u
+#elif BRIDGE_TX_RING_SIZE == 64u
 #define TX_ISR_RING_MASK_STR "63"
-#elif MSP430PROG_TX_RING_SIZE == 32u
+#elif BRIDGE_TX_RING_SIZE == 32u
 #define TX_ISR_RING_MASK_STR "31"
-#elif MSP430PROG_TX_RING_SIZE == 16u
+#elif BRIDGE_TX_RING_SIZE == 16u
 #define TX_ISR_RING_MASK_STR "15"
-#elif MSP430PROG_TX_RING_SIZE == 8u
+#elif BRIDGE_TX_RING_SIZE == 8u
 #define TX_ISR_RING_MASK_STR "7"
-#elif MSP430PROG_TX_RING_SIZE == 4u
+#elif BRIDGE_TX_RING_SIZE == 4u
 #define TX_ISR_RING_MASK_STR "3"
-#elif MSP430PROG_TX_RING_SIZE == 2u
+#elif BRIDGE_TX_RING_SIZE == 2u
 #define TX_ISR_RING_MASK_STR "1"
 #else
-#error "unsupported MSP430PROG_TX_RING_SIZE for TX ISR mask"
+#error "unsupported BRIDGE_TX_RING_SIZE for TX ISR mask"
 #endif
 
 ISR(USART1_UDRE_vect, ISR_NAKED)
@@ -370,7 +370,7 @@ ISR(USART1_UDRE_vect)
  * registers and cost ~132-145 cycles per byte at 1 Mbaud (10,000 bytes/s
  * = 160 cycles/byte budget at 16 MHz).  The producer side of the RX SPSC
  * ring is specialized here instead: the ISR is the only writer of head, the
- * ring was initialised as MSP430PROG_RX_RING_SIZE bytes so the mask is the
+ * ring was initialised as BRIDGE_RX_RING_SIZE bytes so the mask is the
  * compile-time constant size - 1, and s_rx_storage is accessed directly.
  *
  * AVR target path: hand-scheduled naked ISR that preserves SREG and only the
@@ -399,22 +399,22 @@ ISR(USART1_UDRE_vect)
  * the cycle accounting above.
  */
 #if defined(__AVR__)
-#if MSP430PROG_RX_RING_SIZE == 128u
+#if BRIDGE_RX_RING_SIZE == 128u
 #define RX_ISR_RING_MASK_STR "127"
-#elif MSP430PROG_RX_RING_SIZE == 64u
+#elif BRIDGE_RX_RING_SIZE == 64u
 #define RX_ISR_RING_MASK_STR "63"
-#elif MSP430PROG_RX_RING_SIZE == 32u
+#elif BRIDGE_RX_RING_SIZE == 32u
 #define RX_ISR_RING_MASK_STR "31"
-#elif MSP430PROG_RX_RING_SIZE == 16u
+#elif BRIDGE_RX_RING_SIZE == 16u
 #define RX_ISR_RING_MASK_STR "15"
-#elif MSP430PROG_RX_RING_SIZE == 8u
+#elif BRIDGE_RX_RING_SIZE == 8u
 #define RX_ISR_RING_MASK_STR "7"
-#elif MSP430PROG_RX_RING_SIZE == 4u
+#elif BRIDGE_RX_RING_SIZE == 4u
 #define RX_ISR_RING_MASK_STR "3"
-#elif MSP430PROG_RX_RING_SIZE == 2u
+#elif BRIDGE_RX_RING_SIZE == 2u
 #define RX_ISR_RING_MASK_STR "1"
 #else
-#error "unsupported MSP430PROG_RX_RING_SIZE for RX ISR mask"
+#error "unsupported BRIDGE_RX_RING_SIZE for RX ISR mask"
 #endif
 
 ISR(USART1_RX_vect, ISR_NAKED)
@@ -510,7 +510,7 @@ ISR(USART1_RX_vect)
 
     head = g_uart_rx_ring.head;
     next = (uint8_t)((uint8_t)(head + 1u) &
-                     (uint8_t)(MSP430PROG_RX_RING_SIZE - 1u));
+                     (uint8_t)(BRIDGE_RX_RING_SIZE - 1u));
     if (next == g_uart_rx_ring.tail) {
         /* Full: saturate the drop counter like ring_push(). */
         if (g_uart_rx_ring.overflow != 0xFFu) {

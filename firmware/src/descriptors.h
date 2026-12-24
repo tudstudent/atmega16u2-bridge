@@ -4,8 +4,8 @@
  *
  * Standalone ATmega16U2 bridge firmware, GPL-3.0-or-later.
  */
-#ifndef MSP430PROG_DESCRIPTORS_H
-#define MSP430PROG_DESCRIPTORS_H
+#ifndef BRIDGE_DESCRIPTORS_H
+#define BRIDGE_DESCRIPTORS_H
 
 #include <stdint.h>
 #include "board_profile.h"
@@ -37,11 +37,11 @@
 #endif
 /* Language ID is board identity configuration (board_profile.h). */
 #ifndef USB_DESC_LANGID
-#define USB_DESC_LANGID MSP430PROG_USB_LANGID
+#define USB_DESC_LANGID BRIDGE_USB_LANGID
 #endif
 
 const uint8_t *usb_desc_device(uint16_t *len);
 const uint8_t *usb_desc_config(uint16_t *len);
 const uint8_t *usb_desc_string(uint8_t index, uint16_t *len);
 
-#endif /* MSP430PROG_DESCRIPTORS_H */
+#endif /* BRIDGE_DESCRIPTORS_H */

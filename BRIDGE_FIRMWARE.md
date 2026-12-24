@@ -370,7 +370,7 @@ force-included from `firmware/profiles/` before `board_profile.h`):
 | bDeviceClass/SubClass/Protocol | 0x02 / 0x00 / 0x00 (CDC) |
 | bMaxPacketSize0 | 16 (matches `USB_CDC_EP0_MPS`) |
 | idVendor / idProduct | **0x2341 / 0x0042** (Arduino Mega 2560 compatibility identity) |
-| bcdDevice | 0x0100 (default, `MSP430PROG_USB_BCD_DEVICE`) |
+| bcdDevice | 0x0100 (default, `BRIDGE_USB_BCD_DEVICE`) |
 | iManufacturer / iProduct / iSerialNumber | 1 / 2 / **0** (no serial string; C01) |
 | Strings | 3 string descriptors total: 0 LANGID `0x0409`, 1 neutral default "ATmega16U2", 2 neutral default "ATmega16U2 USB Bridge". Build-time profiles substitute "MSP430Prog"/"MSP430Prog USB Bridge" (`USB_PROFILE=msp430prog`) or "ATmegaProg"/"ATmegaProg USB Bridge" (`USB_PROFILE=atmegaprog`). No `"MSP430Prog-0001"` string and no 32-byte serial descriptor; string index 3 stalls |
 | Configuration | 67 bytes, 2 interfaces, value 1, bus powered (`bmAttributes=0x80`), `bMaxPower=100` (200 mA claim) |
@@ -409,12 +409,12 @@ of USB-IF certification or Arduino endorsement:
   anything other than a Mega 2560 compatible bridge carries trademark/
   USB-IF and host-misidentification risk and needs explicit owner approval
   before changing the shipping identity. The default is overridable with
-  `-DMSP430PROG_USB_VID=0x....u -DMSP430PROG_USB_PID=0x....u` (then add the
+  `-DBRIDGE_USB_VID=0x....u -DBRIDGE_USB_PID=0x....u` (then add the
   IDs to the Arduino `boards.txt` if IDE auto-detection is wanted).
 * `bcdDevice = 0x0100` matches the stock/historical 16U2 identity; host
   driver/port caches may treat this custom firmware like the stock
   USB-serial firmware. It is kept for compatibility and remains overridable
-  with `-DMSP430PROG_USB_BCD_DEVICE=0x0101u` if the owner accepts the
+  with `-DBRIDGE_USB_BCD_DEVICE=0x0101u` if the owner accepts the
   identity change.
 * Interface 0 protocol `0x01` ("AT commands (V.250)") is kept for CDC ACM
   driver matching. Some hosts (Linux ModemManager, Windows modem
@@ -639,7 +639,7 @@ Rules, in order:
    eligible line-coding change, and any DTR state change. Outbound USB ZLPs,
    recycled/invalid OUT packets and back-pressured OUT packets do not count.
    `mode_sel_tick(elapsed_ms)` accumulates idle time; at
-   `MSP430PROG_BOOT_IDLE_TIMEOUT_MS` (5000 ms) of inactivity it returns to
+   `BRIDGE_BOOT_IDLE_TIMEOUT_MS` (5000 ms) of inactivity it returns to
    probe mode (UART 1 Mbaud, PD7 high, `coding_valid = 0`). The logical DTR
    flag is left as the host last set it; a later fresh coding while DTR is
    still asserted re-enters pass-through.
@@ -705,8 +705,8 @@ as an opt-out. `make clean` is needed after flag changes.
 
 | Item | Bytes |
 | --- | --- |
-| RX ring storage (`MSP430PROG_RX_RING_SIZE` 128) | 128 (127 usable) |
-| TX ring storage (`MSP430PROG_TX_RING_SIZE` 128) | 128 (127 usable) |
+| RX ring storage (`BRIDGE_RX_RING_SIZE` 128) | 128 (127 usable) |
+| TX ring storage (`BRIDGE_TX_RING_SIZE` 128) | 128 (127 usable) |
 | Ring headers (`g_uart_rx_ring` + `g_uart_tx_ring`, 6 bytes each; T30 exported for inline accessors) | 12 |
 | `g_usb` protocol + mode state (`usb_cdc_t` + `mode_sel_t`, incl. T29 `halt_dirty`) | 98 |
 | Other statics (main state incl. `s_dtr_pin_high`, USB HAL state, UART flags/latches) | 27 |
@@ -781,12 +781,12 @@ gaps documented in the evaluation note).
 * **Full packets:** as soon as at least 64 bytes are queued, a 64-byte
   packet is sent immediately.
 * **Partial packets (T19/B06 adaptive idle-gap flush, T29 hot path):**
-  1..63 bytes wait for an idle gap of `MSP430PROG_IN_IDLE_BYTES` (default 3)
+  1..63 bytes wait for an idle gap of `BRIDGE_IN_IDLE_BYTES` (default 3)
   UART byte times (10 bit times each at the current UART baud) before
   flushing as a short packet. The gap is computed once when a partial packet
   starts waiting, in Timer0 ticks:
   `ceil(10 x ticks_per_ms x 1000 / baud) x IDLE_BYTES`, capped at the
-  worst-case `MSP430PROG_IN_FLUSH_MS` (1 ms). The helper is out-of-line and
+  worst-case `BRIDGE_IN_FLUSH_MS` (1 ms). The helper is out-of-line and
   resolves the common fixed 1 Mbaud probe rate to a compile-time constant
   (**9 ticks**), with the 32-bit divide only on a non-probe partial start
   (T30 skips even the helper call for the probe baud and resolves the
@@ -797,7 +797,7 @@ gaps documented in the evaluation note).
   continuous 1 Mbaud stream (a byte every ~10 us) forms full 64-byte packets
   instead of being fragmented, while short responses flush in ~36 us.
   Regardless of continuing activity, a partial packet is flushed no later
-  than `MSP430PROG_IN_FLUSH_MS` (1 ms) after it was first seen. The packetizer
+  than `BRIDGE_IN_FLUSH_MS` (1 ms) after it was first seen. The packetizer
   uses coherent (ms, Timer0 tick) samples from the main loop's combined
   atomic sample/latch block (`s_ms`/`TCNT0` read with `OCF0A` before/after
   and retry if a compare-match split the read) and modular 16-bit ms
@@ -813,7 +813,7 @@ gaps documented in the evaluation note).
   `since_tick - now_tick <= TPM - threshold`; thresholds are static-asserted
   `<= TPM <= 255`), with host tests sweeping ms/tick/wrap boundaries against
   the reference 32-bit calculation. The non-default
-  `MSP430PROG_IN_FLUSH_MS != 1` build keeps the full 32-bit helper. Static
+  `BRIDGE_IN_FLUSH_MS != 1` build keeps the full 32-bit helper. Static
   disassembly: `service_ep3_in_packet` is now 572 B (T29: 474 B; T30 inlines
   the unrolled EP3 copy), saves 0 call-saved registers in the LTO target
   build (T29 saved 2, pre-T29 13), and a steady partial-wait poll (same path
@@ -825,7 +825,7 @@ gaps documented in the evaluation note).
   opportunity) they are sent next: a short packet terminates the transfer by
   itself, another full packet keeps `zlp_due` set. If the ring is empty
   after a full packet, the terminating ZLP is deferred for
-  `MSP430PROG_IN_ZLP_GRACE_MS` (default 1 ms) before consuming an IN
+  `BRIDGE_IN_ZLP_GRACE_MS` (default 1 ms) before consuming an IN
   transaction, so a momentarily empty ring during a continuous 1 Mbaud
   stream does not waste a host IN slot. Data arriving during the grace
   cancels the empty-ring wait and is framed by the partial/full rule above;
@@ -995,7 +995,9 @@ the Mega 2560.
 
 ## 7. Pairing with the ATmega2560 firmware (`src/config.h`)
 
-`src/config.h` now defaults to:
+The pairing settings below belong to the downstream MSP430Prog ATmega2560
+firmware (separate repository, its own `src/config.h`), not to this bridge's
+neutral `BRIDGE_*` macro namespace. `src/config.h` now defaults to:
 
 ```c
 #define MSP430PROG_HOST_BAUD 1000000UL
@@ -1063,7 +1065,7 @@ If `avr-gcc`, `avr-objcopy` and `avr-size` are on `PATH`, omit
 fails at the first compile with "device not supported"; use a newer
 `avr-gcc`/`gcc-avr` package (the PlatformIO toolchain above works). Run
 `make clean` after changing build/profile flags. Board-profile overrides use
-`EXTRA_CFLAGS`/`CPPFLAGS` (e.g. `-DMSP430PROG_USB_BCD_DEVICE=0x0101u`),
+`EXTRA_CFLAGS`/`CPPFLAGS` (e.g. `-DBRIDGE_USB_BCD_DEVICE=0x0101u`),
 `BOARD_PROFILE=path/to/profile.h`, or `USB_PROFILE=msp430prog` /
 `USB_PROFILE=atmegaprog` for the build-time USB string identities; the default
 board profile is the Mega 2560 with neutral `ATmega16U2` / `ATmega16U2 USB
@@ -1567,9 +1569,10 @@ Pirate CC-BY-3.0 files are therefore not incorporated and raise no licence
 mixing question.
 
 Licence: **GPL-3.0-or-later**, matching the repository `LICENSE`
-(GNU GPL v3). Every source file carries a GPL-3.0-or-later header (the
-standalone ATmega16U2 bridge files use the standalone project header; seed
-files may retain their historical MSP430Prog attribution).
+(GNU GPL v3). Every source file carries the standalone ATmega16U2 USB bridge
+project GPL-3.0-or-later header (T35 neutralized the remaining seed
+attribution comments); the legacy `MSP430Prog` USB identity exists only as
+the build-time `USB_PROFILE=msp430prog` profile, not the default.
 
 ---
 

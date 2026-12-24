@@ -1,7 +1,7 @@
 /*
  * avr_uart.h - USART1 driver for the ATmega16U2 <-> ATmega2560 link.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * ATmega16U2 USART1 pins on the Mega 2560:
  *   PD2 / RXD1 <- 1k -> PE1 / TXD0 (ATmega2560 transmit)
@@ -13,8 +13,8 @@
  * consumer, writes one byte per UDRE1 event to UDR1 and disables UDRIE1 when
  * the ring is empty.  Framing is always 8N1.
  */
-#ifndef MSP430PROG_AVR_UART_H
-#define MSP430PROG_AVR_UART_H
+#ifndef BRIDGE_AVR_UART_H
+#define BRIDGE_AVR_UART_H
 
 #include <stdint.h>
 #include <avr/io.h>
@@ -91,4 +91,4 @@ extern volatile uint8_t g_uart_rx_active;
 /* Sticky CDC SERIAL_STATE error bits latched by the RX ISR; cleared by main. */
 extern volatile uint8_t g_uart_rx_error_bits;
 
-#endif /* MSP430PROG_AVR_UART_H */
+#endif /* BRIDGE_AVR_UART_H */

@@ -87,14 +87,18 @@ scope and is not a selectable option** (structural reasons in
 | WS1 | Import prototype; refactor to board-profile defaults and fixed 1 Mbaud contract; P0 correctness/protocol/perf fixes | done through accepted Stage 1-5 slices T01-T29 + hardware-found T26-T31 (`DEEPSEEK_DISPATCH_PLAN.md`, `AUDIT_CHECKLIST.md`) |
 | WS2 | Build + flash/update tooling (avrdude/AVRISP mkII, DFU, manifest, recovery) | done (`c3c1aad`, merged `5ed74e7`); **266 Python tests** total (206 updater/host tool tests + 60 benchmark-harness tests); `update16u2.py self-test` 12/12; `benchmark_bridge.py self-check` 8/8; backed up/flashed/readback-verified on the bench 2026-12-24 |
 | WS3 | Benchmarks + decision notes (rings, endpoints/DPRAM, flow control, suspend/HWB) | harness/sketch/decision notes done (T18-T22); **hardware benchmark validated (E06 closed)**: T30 16U2 + T31 independent-full-duplex 2560 peer, final records in `docs/hardware/bench-2026-12-24/` (summary `README.md`); ECHO B15 clock-drift limitation documented |
-| WS4 | Docs sweep (T23), hardware validation (T24/T30/T31), final docs sync (T32), final comprehensive audit (T33) and USB identity rebrand (T34) | T23 accepted; T30/T31 hardware fixes accepted (A-D OK); E06/E07 closed; T32 final docs/status/bench-log sync delivered; T33 final comprehensive A-D re-audit **ACCEPTED (A-D OK)** on canonical tracked diff `398203baa460e70d56cdadc34bf2a77978ca4586` (post-audit status closeout); T34 neutral default `ATmega16U2` identity + `USB_PROFILE` profiles + `atmega16u2_bridge` artifact **ACCEPTED (A-D OK; tracked diff `08c2f17d…`), flashed/readback-verified and enumerated on Windows as `ATmega16U2 USB Bridge`, post-rebrand 500k independent full-duplex smoke verified zero counters (`benchmark-20261224-222956.json`)** (default/profile builds 7642/393, legacy profile image SHA-256 `6a2f339f…` matches T30) |
+| WS4 | Docs sweep (T23), hardware validation (T24/T30/T31), final docs sync (T32), final comprehensive audit (T33), USB identity rebrand (T34) and neutral macro namespace cleanup (T35) | T23 accepted; T30/T31 hardware fixes accepted (A-D OK); E06/E07 closed; T32 final docs/status/bench-log sync delivered; T33 final comprehensive A-D re-audit **ACCEPTED (A-D OK)** on canonical tracked diff `398203baa460e70d56cdadc34bf2a77978ca4586` (post-audit status closeout); T34 neutral default `ATmega16U2` identity + `USB_PROFILE` profiles + `atmega16u2_bridge` artifact **ACCEPTED (A-D OK; tracked diff `08c2f17d…`), flashed/readback-verified and enumerated on Windows as `ATmega16U2 USB Bridge`, post-rebrand 500k independent full-duplex smoke verified zero counters (`benchmark-20261224-222956.json`)** (default/profile builds 7642/393, legacy profile image SHA-256 `6a2f339f…` matches T30); T35 neutral `BRIDGE_*` macro namespace + seed-attribution comment cleanup **DELIVERED pending A-D audit** (byte-identical default `7248f3aa…`, `msp430prog` `6a2f339f…`, `atmegaprog` `91678459…`; 7642/393, 15200/0, 3986/0, 266 Python OK, self-check 8/8) |
 
 Current verified baseline (T30 16U2 + T31 2560 peer; T34 rebrand keeps the
-same sizes and changes only descriptor string bytes/default identity):
+same sizes and changes only descriptor string bytes/default identity; T35
+renames the internal macro namespace `MSP430PROG_*` -> neutral `BRIDGE_*`
+and neutralizes seed attribution comments with byte-identical binaries, so
+the legacy MSP430Prog USB identity is only a build-time
+`USB_PROFILE=msp430prog` profile, not the default):
 default firmware build (`firmware/build/atmega16u2_bridge.hex`)
 flash **7642/12288 B** application limit (16384 total; `.text` ends 0x1DDA),
 static RAM **393/400 B** guard limit (512 total; 7 B under guard; 119 B raw
-stack headroom); LTO=0 8170/393, non-default `IN_FLUSH_MS=2` 7816/393;
+stack headroom); LTO=0 8170/393, non-default `BRIDGE_IN_FLUSH_MS=2` 7816/393;
 descriptor static check OK (device 18 B, config 67 B, 2 interfaces, 3
 strings, no serial, DPRAM 160/176 B); host portable tests **15200/0**, AVR
 HAL simulation tests **3986/0**; Python host tests **266 OK**; T30 16U2
@@ -125,13 +129,22 @@ clean.
    re-audit was accepted (A-D `OK`) on the previous candidate; the repository
    is standalone (gitignored build/backup artefacts excluded from version
    control) and ready for commit/push of the branding update.
-2. Optional residual bench checks only if a future bench session is
+2. **T35 accepted and byte-identical:** internal macro namespace renamed
+   `MSP430PROG_*` -> neutral `BRIDGE_*` across firmware/tests/tools/profiles
+   and active docs, `"Part of MSP430Prog"` attribution comments neutralized,
+   and historical raw bench records left untouched (bench summary notes the
+   historical `MSP430PROG_IN_FLUSH_MS` name and updated harness hash); A-D
+   audit `OK` on tracked diff `49c71052…`. Default/profile firmware binaries
+   are byte-identical (hex SHA-256 `7248f3aa…` / `6a2f339f…` / `91678459…`),
+   so no reflash or power-cycle is needed; repository ready for owner
+   commit/push.
+3. Optional residual bench checks only if a future bench session is
    available (honestly not required for the validated 1 Mbaud contract):
    E01 physical marking record, E02 scope-level register stress, E03
    controlled saturation/`SERIAL_STATE` driver check, E04 formal
    external/WDT reset, E05 temperature/second board, D06 pass-through
    throughput table.
-3. Optional only if owner-authorised and future evidence triggers them:
+4. Optional only if owner-authorised and future evidence triggers them:
    2560-side protocol flow control (B10, separate MSP430Prog repository
    task; harness intentionally rejects non-1M pass-through measurements),
    ring repartition (B05) / endpoint DPRAM change (B09) / USB interrupt/SOF

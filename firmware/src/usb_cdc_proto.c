@@ -1,7 +1,7 @@
 /*
  * usb_cdc_proto.c - portable USB CDC ACM control/data state machine.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  */
 #include "usb_cdc_proto.h"
 #include "descriptors.h"
@@ -87,22 +87,22 @@ static void ep0_reply_flash(usb_cdc_t *u, const uint8_t *p, uint16_t len,
 }
 
 /* Compile-time guards tying probe baud, divisor and default line coding. */
-_Static_assert(MSP430PROG_PROBE_BAUD == LINK_BAUD,
+_Static_assert(BRIDGE_PROBE_BAUD == LINK_BAUD,
                "probe mode must use the fixed link rate");
 _Static_assert(
-    ((uint32_t)MSP430PROG_LINK_BAUD_BYTE(0) |
-     ((uint32_t)MSP430PROG_LINK_BAUD_BYTE(1) << 8) |
-     ((uint32_t)MSP430PROG_LINK_BAUD_BYTE(2) << 16) |
-     ((uint32_t)MSP430PROG_LINK_BAUD_BYTE(3) << 24)) == LINK_BAUD,
+    ((uint32_t)BRIDGE_LINK_BAUD_BYTE(0) |
+     ((uint32_t)BRIDGE_LINK_BAUD_BYTE(1) << 8) |
+     ((uint32_t)BRIDGE_LINK_BAUD_BYTE(2) << 16) |
+     ((uint32_t)BRIDGE_LINK_BAUD_BYTE(3) << 24)) == LINK_BAUD,
     "default CDC line coding must reconstruct LINK_BAUD");
 
 static void set_default_line_coding(usb_cdc_t *u)
 {
     /* Fixed link rate, 1 stop bit, no parity, 8 data bits (wire order). */
-    u->line_coding[0] = MSP430PROG_LINK_BAUD_BYTE(0);
-    u->line_coding[1] = MSP430PROG_LINK_BAUD_BYTE(1);
-    u->line_coding[2] = MSP430PROG_LINK_BAUD_BYTE(2);
-    u->line_coding[3] = MSP430PROG_LINK_BAUD_BYTE(3);
+    u->line_coding[0] = BRIDGE_LINK_BAUD_BYTE(0);
+    u->line_coding[1] = BRIDGE_LINK_BAUD_BYTE(1);
+    u->line_coding[2] = BRIDGE_LINK_BAUD_BYTE(2);
+    u->line_coding[3] = BRIDGE_LINK_BAUD_BYTE(3);
     u->line_coding[4] = 0x00u; /* bCharFormat: 1 stop */
     u->line_coding[5] = 0x00u; /* bParityType: none */
     u->line_coding[6] = 0x08u; /* bDataBits: 8 */
@@ -647,7 +647,7 @@ void usb_cdc_ep0_stall(usb_cdc_t *u)
  * timestamp.
  *
  * T29 hot-path form: with the default 1 ms cap every timing threshold is at
- * most MSP430PROG_TIME_TICKS_PER_MS (250 ticks), so comparing modular ms and
+ * most BRIDGE_TIME_TICKS_PER_MS (250 ticks), so comparing modular ms and
  * signed sub-ms phases in 16-bit arithmetic is exactly equivalent to the
  * original 32-bit elapsed_ticks() calculation (including the negative-tick
  * clamp and 16-bit wrap) without a per-poll multiply:
@@ -655,38 +655,38 @@ void usb_cdc_ep0_stall(usb_cdc_t *u)
  *     every valid threshold;
  *   - dms == 0/1 gives ticks = now_tick - since_tick (+ TPM for dms == 1)
  *     in the exact int16 range -249..499.
- * Non-default MSP430PROG_IN_FLUSH_MS builds keep the full 32-bit helper.
+ * Non-default BRIDGE_IN_FLUSH_MS builds keep the full 32-bit helper.
  */
-#define MSP430PROG_IN_FLUSH_TICKS                                      \
-    ((uint32_t)MSP430PROG_IN_FLUSH_MS *                                 \
-     (uint32_t)MSP430PROG_TIME_TICKS_PER_MS)
-#define MSP430PROG_IN_MAX_TICKS                                        \
-    ((MSP430PROG_IN_FLUSH_TICKS > 0xFFFFUL)                            \
+#define BRIDGE_IN_FLUSH_TICKS                                      \
+    ((uint32_t)BRIDGE_IN_FLUSH_MS *                                 \
+     (uint32_t)BRIDGE_TIME_TICKS_PER_MS)
+#define BRIDGE_IN_MAX_TICKS                                        \
+    ((BRIDGE_IN_FLUSH_TICKS > 0xFFFFUL)                            \
          ? 0xFFFFUL                                                    \
-         : ((MSP430PROG_IN_FLUSH_TICKS == 0UL) ? 1UL                   \
-                                               : MSP430PROG_IN_FLUSH_TICKS))
-#define MSP430PROG_PROBE_BYTE_TICKS                                    \
-    ((10UL * (uint32_t)MSP430PROG_TIME_TICKS_PER_MS * 1000UL +         \
-      MSP430PROG_PROBE_BAUD - 1UL) /                                   \
-     MSP430PROG_PROBE_BAUD)
-#define MSP430PROG_PROBE_IDLE_RAW                                      \
-    (((MSP430PROG_PROBE_BYTE_TICKS == 0UL) ? 1UL                       \
-                                           : MSP430PROG_PROBE_BYTE_TICKS) * \
-     (uint32_t)MSP430PROG_IN_IDLE_BYTES)
-#define MSP430PROG_PROBE_IDLE_TICKS                                    \
-    ((MSP430PROG_PROBE_IDLE_RAW == 0UL)                                \
+         : ((BRIDGE_IN_FLUSH_TICKS == 0UL) ? 1UL                   \
+                                               : BRIDGE_IN_FLUSH_TICKS))
+#define BRIDGE_PROBE_BYTE_TICKS                                    \
+    ((10UL * (uint32_t)BRIDGE_TIME_TICKS_PER_MS * 1000UL +         \
+      BRIDGE_PROBE_BAUD - 1UL) /                                   \
+     BRIDGE_PROBE_BAUD)
+#define BRIDGE_PROBE_IDLE_RAW                                      \
+    (((BRIDGE_PROBE_BYTE_TICKS == 0UL) ? 1UL                       \
+                                           : BRIDGE_PROBE_BYTE_TICKS) * \
+     (uint32_t)BRIDGE_IN_IDLE_BYTES)
+#define BRIDGE_PROBE_IDLE_TICKS                                    \
+    ((BRIDGE_PROBE_IDLE_RAW == 0UL)                                \
          ? 1UL                                                         \
-         : ((MSP430PROG_PROBE_IDLE_RAW > MSP430PROG_IN_MAX_TICKS)      \
-                ? MSP430PROG_IN_MAX_TICKS                              \
-                : MSP430PROG_PROBE_IDLE_RAW))
+         : ((BRIDGE_PROBE_IDLE_RAW > BRIDGE_IN_MAX_TICKS)      \
+                ? BRIDGE_IN_MAX_TICKS                              \
+                : BRIDGE_PROBE_IDLE_RAW))
 
-#if MSP430PROG_IN_FLUSH_MS == 1u
+#if BRIDGE_IN_FLUSH_MS == 1u
 #define IN_TIMING_FAST 1
-#define IN_FLUSH_THRESHOLD ((uint16_t)MSP430PROG_IN_FLUSH_TICKS)
+#define IN_FLUSH_THRESHOLD ((uint16_t)BRIDGE_IN_FLUSH_TICKS)
 
-_Static_assert(MSP430PROG_TIME_TICKS_PER_MS <= 0xFFUL,
+_Static_assert(BRIDGE_TIME_TICKS_PER_MS <= 0xFFUL,
                "fast timing threshold must fit 8-bit tick comparisons");
-_Static_assert(MSP430PROG_IN_MAX_TICKS <= 0xFFUL,
+_Static_assert(BRIDGE_IN_MAX_TICKS <= 0xFFUL,
                "fast timing thresholds must fit 8-bit tick comparisons");
 
 /*
@@ -722,19 +722,19 @@ static uint8_t elapsed_ticks_ge(uint16_t now_ms, uint8_t now_tick,
         return 1u;
     }
     return ((uint8_t)(since_tick - now_tick) <=
-            (uint8_t)((uint8_t)MSP430PROG_TIME_TICKS_PER_MS - th))
+            (uint8_t)((uint8_t)BRIDGE_TIME_TICKS_PER_MS - th))
                ? 1u
                : 0u;
 }
 #else
 #define IN_TIMING_FAST 0
-#define IN_FLUSH_THRESHOLD MSP430PROG_IN_FLUSH_TICKS
+#define IN_FLUSH_THRESHOLD BRIDGE_IN_FLUSH_TICKS
 
 static uint32_t elapsed_ticks(uint16_t now_ms, uint8_t now_tick,
                               uint16_t since_ms, uint8_t since_tick)
 {
     uint32_t dms = (uint16_t)(now_ms - since_ms);
-    int32_t ticks = (int32_t)(dms * (uint32_t)MSP430PROG_TIME_TICKS_PER_MS) +
+    int32_t ticks = (int32_t)(dms * (uint32_t)BRIDGE_TIME_TICKS_PER_MS) +
                     (int32_t)now_tick - (int32_t)since_tick;
 
     return (ticks > 0) ? (uint32_t)ticks : 0u;
@@ -752,9 +752,9 @@ static uint8_t elapsed_ticks_ge(uint16_t now_ms, uint8_t now_tick,
 
 /*
  * Idle-gap threshold for a partial bulk-IN packet, in Timer0 ticks:
- * MSP430PROG_IN_IDLE_BYTES UART byte times (10 bits each) at the current
+ * BRIDGE_IN_IDLE_BYTES UART byte times (10 bits each) at the current
  * UART baud, rounded up to whole ticks and capped at the worst-case
- * MSP430PROG_IN_FLUSH_MS window.  Computed once when a partial packet starts
+ * BRIDGE_IN_FLUSH_MS window.  Computed once when a partial packet starts
  * waiting, never on the full-packet/ISR hot path.  Kept out-of-line so the
  * divide/32-bit arithmetic does not inflate the packetizer hot path, and the
  * common fixed probe rate resolves to a compile-time constant (9 ticks at
@@ -763,25 +763,25 @@ static uint8_t elapsed_ticks_ge(uint16_t now_ms, uint8_t now_tick,
 static uint16_t __attribute__((noinline))
 partial_idle_ticks(uint32_t baud)
 {
-    uint32_t max_ticks = (uint32_t)MSP430PROG_IN_MAX_TICKS;
+    uint32_t max_ticks = (uint32_t)BRIDGE_IN_MAX_TICKS;
     uint32_t byte_ticks;
     uint32_t gap;
 
     if (baud == 0UL) {
-        baud = MSP430PROG_PROBE_BAUD;
+        baud = BRIDGE_PROBE_BAUD;
     }
-    if (baud == MSP430PROG_PROBE_BAUD) {
-        return (uint16_t)MSP430PROG_PROBE_IDLE_TICKS;
+    if (baud == BRIDGE_PROBE_BAUD) {
+        return (uint16_t)BRIDGE_PROBE_IDLE_TICKS;
     }
     /* ceil(10 bits * ticks_per_ms * 1000 ms/s / baud) */
     byte_ticks = (10UL *
-                      (uint32_t)MSP430PROG_TIME_TICKS_PER_MS * 1000UL +
+                      (uint32_t)BRIDGE_TIME_TICKS_PER_MS * 1000UL +
                   baud - 1UL) /
                  baud;
     if (byte_ticks == 0UL) {
         byte_ticks = 1UL;
     }
-    gap = byte_ticks * (uint32_t)MSP430PROG_IN_IDLE_BYTES;
+    gap = byte_ticks * (uint32_t)BRIDGE_IN_IDLE_BYTES;
     if (gap == 0UL) {
         gap = 1UL;
     }
@@ -825,9 +825,9 @@ cdc_in_action_t usb_cdc_in_plan_avail(usb_cdc_t *u, uint8_t avail,
             /* Fixed probe baud resolves to the compile-time idle gap;
              * avoid the out-of-line divide helper call in the common case.
              * partial_idle_ticks() still handles every pass-through rate. */
-            if (u->mode.uart_baud == MSP430PROG_PROBE_BAUD) {
+            if (u->mode.uart_baud == BRIDGE_PROBE_BAUD) {
                 u->in.partial_idle_ticks =
-                    (uint16_t)MSP430PROG_PROBE_IDLE_TICKS;
+                    (uint16_t)BRIDGE_PROBE_IDLE_TICKS;
             } else {
                 u->in.partial_idle_ticks =
                     partial_idle_ticks(u->mode.uart_baud);
@@ -864,7 +864,7 @@ cdc_in_action_t usb_cdc_in_plan_avail(usb_cdc_t *u, uint8_t avail,
             u->in.zlp_since_ms = now_ms;
         }
         if ((uint16_t)(now_ms - u->in.zlp_since_ms) >=
-            (uint16_t)MSP430PROG_IN_ZLP_GRACE_MS) {
+            (uint16_t)BRIDGE_IN_ZLP_GRACE_MS) {
             return CDC_IN_ZLP;
         }
     }

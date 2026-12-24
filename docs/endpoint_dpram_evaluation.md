@@ -87,7 +87,7 @@ and `BRIDGE_FIRMWARE.md:89,408-441`.
 ### Current board-profile macros, guards and implementation coupling
 
 `board_profile.h` provides `#ifndef`-guarded
-`MSP430PROG_USB_DPRAM_BYTES` (default 176), `USB_CDC_EP0_MPS/BANKS`,
+`BRIDGE_USB_DPRAM_BYTES` (default 176), `USB_CDC_EP0_MPS/BANKS`,
 `USB_CDC_NOTIFY_MPS/BANKS`, `USB_CDC_BULK_MPS`,
 `USB_CDC_BULK_OUT_BANKS` and `USB_CDC_BULK_IN_BANKS`. `fw_config.h` validates
 MPS values (8/16/32/64), bank values (1/2), the 176-byte ceiling and the

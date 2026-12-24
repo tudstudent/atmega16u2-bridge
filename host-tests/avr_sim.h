@@ -1,7 +1,7 @@
 /*
  * avr_sim.h - bounded host-side ATmega16U2 SFR/register model for tests.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * This is NOT a cycle-accurate or electrical simulation of the chip.  It is
  * a small register/FIFO model used with host-tests/stubs/avr/io.h to compile
@@ -37,8 +37,8 @@
  * exact FIFO lengths/data, so a collision fails a check rather than passing
  * silently.  Read-only hardware status like real baud accuracy is not modeled.
  */
-#ifndef MSP430PROG_HOST_AVR_SIM_H
-#define MSP430PROG_HOST_AVR_SIM_H
+#ifndef BRIDGE_HOST_AVR_SIM_H
+#define BRIDGE_HOST_AVR_SIM_H
 
 #include <stdint.h>
 
@@ -231,4 +231,4 @@ volatile uint8_t *avr_sim_ucsr1c(void);
 volatile uint16_t *avr_sim_ubrr1(void);
 volatile uint8_t *avr_sim_udr1(void);
 
-#endif /* MSP430PROG_HOST_AVR_SIM_H */
+#endif /* BRIDGE_HOST_AVR_SIM_H */

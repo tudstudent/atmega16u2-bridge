@@ -1,14 +1,14 @@
 /*
  * avr_usb.h - ATmega16U2 USB device controller hardware layer.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * Polled (no USB interrupts): the main loop calls usb_hw_poll() and all
  * access to the USB endpoint registers happens in one context, so there is
  * no UENUM race with the USART1 RX interrupt.
  */
-#ifndef MSP430PROG_AVR_USB_H
-#define MSP430PROG_AVR_USB_H
+#ifndef BRIDGE_AVR_USB_H
+#define BRIDGE_AVR_USB_H
 
 #include <stdint.h>
 
@@ -46,7 +46,7 @@ uint8_t usb_hw_diag(void);
  *                          then bulk endpoints in priority order EP3 IN,
  *                          EP2 OUT, EP1 notification.  now_ms is the 16-bit
  *                          1 ms tick and now_tick is the Timer0 sub-ms phase
- *                          (MSP430PROG_TIME_TICKS_PER_MS counts per ms) used
+ *                          (BRIDGE_TIME_TICKS_PER_MS counts per ms) used
  *                          for the partial-packet idle gap; the 16-bit ms
  *                          tick also drives the deferred-ZLP grace window.
  *                          EP3/EP1 are skipped when no data/ZLP/notification
@@ -63,4 +63,4 @@ void usb_hw_poll_data(uint16_t now_ms, uint8_t now_tick);
 void usb_hw_flush_data_endpoints(void);
 void usb_hw_flush_in_endpoint(void);
 
-#endif /* MSP430PROG_AVR_USB_H */
+#endif /* BRIDGE_AVR_USB_H */

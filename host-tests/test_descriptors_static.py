@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static source-level check of the ATmega16U2 USB descriptor tables.
 
-Part of MSP430Prog, GPL-3.0-or-later.
+Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
 
 Parses firmware/src/descriptors.c (C initializer lists), resolves the macros
 from fw_config.h / descriptors.h, and checks that every descriptor's bLength
@@ -159,14 +159,14 @@ def check_device(d, fw, string_count):
         raise Fail("device class/subclass/protocol are not CDC (0x02/0/0)")
     if d[7] not in (8, 16, 32, 64):
         raise Fail("device bMaxPacketSize0 %d invalid" % d[7])
-    if (u16(d, 8) != fw["MSP430PROG_USB_VID"] or
-            u16(d, 10) != fw["MSP430PROG_USB_PID"]):
+    if (u16(d, 8) != fw["BRIDGE_USB_VID"] or
+            u16(d, 10) != fw["BRIDGE_USB_PID"]):
         raise Fail("device VID:PID does not match fw_config.h macros")
     if u16(d, 8) != 0x2341 or u16(d, 10) != 0x0042:
         raise Fail("default VID:PID is not 0x2341:0x0042 (Mega 2560)")
-    if u16(d, 12) != fw["MSP430PROG_USB_BCD_DEVICE"]:
-        raise Fail("device bcdDevice 0x%04X != MSP430PROG_USB_BCD_DEVICE 0x%04X"
-                   % (u16(d, 12), fw["MSP430PROG_USB_BCD_DEVICE"] & 0xFFFF))
+    if u16(d, 12) != fw["BRIDGE_USB_BCD_DEVICE"]:
+        raise Fail("device bcdDevice 0x%04X != BRIDGE_USB_BCD_DEVICE 0x%04X"
+                   % (u16(d, 12), fw["BRIDGE_USB_BCD_DEVICE"] & 0xFFFF))
     if u16(d, 12) != 0x0100:
         raise Fail("default bcdDevice is not 0x0100 (C07 compatibility)")
     # iManufacturer/iProduct must name existing non-zero strings; the serial
@@ -272,10 +272,10 @@ def parse_profile_strings(path, macros):
     raw = open(path, encoding="utf-8").read()
     joined = strip_comments(re.sub(r"\\\r?\n", " ", raw))
     names = (
-        "MSP430PROG_USB_MANUFACTURER_CHARS",
-        "MSP430PROG_USB_MANUFACTURER_DESC",
-        "MSP430PROG_USB_PRODUCT_CHARS",
-        "MSP430PROG_USB_PRODUCT_DESC",
+        "BRIDGE_USB_MANUFACTURER_CHARS",
+        "BRIDGE_USB_MANUFACTURER_DESC",
+        "BRIDGE_USB_PRODUCT_CHARS",
+        "BRIDGE_USB_PRODUCT_DESC",
     )
     for name in names:
         if not re.search(r"^[ \t]*#ifndef[ \t]+" + re.escape(name) +
@@ -296,15 +296,15 @@ def parse_profile_strings(path, macros):
 def main():
     try:
         fw = read_defines([BOARD_PROFILE_H, FW_CONFIG_H, DESCRIPTORS_H], [
-            "MSP430PROG_USB_VID", "MSP430PROG_USB_PID",
-            "MSP430PROG_USB_BCD_DEVICE", "MSP430PROG_USB_LANGID",
-            "MSP430PROG_USB_INTERFACE_PROTOCOL",
-            "MSP430PROG_USB_MANUFACTURER_CHARS",
-            "MSP430PROG_USB_PRODUCT_CHARS",
+            "BRIDGE_USB_VID", "BRIDGE_USB_PID",
+            "BRIDGE_USB_BCD_DEVICE", "BRIDGE_USB_LANGID",
+            "BRIDGE_USB_INTERFACE_PROTOCOL",
+            "BRIDGE_USB_MANUFACTURER_CHARS",
+            "BRIDGE_USB_PRODUCT_CHARS",
             "USB_CDC_EP0_MPS", "USB_CDC_NOTIFY_MPS", "USB_CDC_BULK_MPS",
             "USB_CDC_EP0_BANKS", "USB_CDC_NOTIFY_BANKS",
             "USB_CDC_BULK_OUT_BANKS", "USB_CDC_BULK_IN_BANKS",
-            "MSP430PROG_USB_DPRAM_BYTES",
+            "BRIDGE_USB_DPRAM_BYTES",
         ])
         dh = read_defines(DESCRIPTORS_H, [
             "USB_DESC_DEVICE_LEN", "USB_DESC_CONFIG_LEN", "USB_DESC_STRING_COUNT",
@@ -312,13 +312,13 @@ def main():
         macros = dict(fw)
         macros.update(dh)
         # descriptors.h aliases USB_DESC_LANGID to the board-profile LANGID.
-        macros["USB_DESC_LANGID"] = fw["MSP430PROG_USB_LANGID"]
+        macros["USB_DESC_LANGID"] = fw["BRIDGE_USB_LANGID"]
         desc_raw = open(DESCRIPTORS_C, encoding="utf-8").read()
         # Resolve board-profile byte-list macros (manufacturer/product string
         # descriptors) before parsing descriptors.c initializer arrays.
         profile_bodies = read_macro_bodies(BOARD_PROFILE_H, [
-            "MSP430PROG_USB_MANUFACTURER_DESC",
-            "MSP430PROG_USB_PRODUCT_DESC",
+            "BRIDGE_USB_MANUFACTURER_DESC",
+            "BRIDGE_USB_PRODUCT_DESC",
         ])
         arrays = parse_arrays(expand_macro_bodies(desc_raw, profile_bodies),
                               macros)
@@ -333,35 +333,35 @@ def main():
         if dh["USB_DESC_STRING_COUNT"] != 3:
             raise Fail("USB_DESC_STRING_COUNT %d != 3 (no serial string)"
                        % dh["USB_DESC_STRING_COUNT"])
-        if fw["MSP430PROG_USB_LANGID"] != 0x0409:
+        if fw["BRIDGE_USB_LANGID"] != 0x0409:
             raise Fail("default LANGID is not 0x0409")
-        if fw["MSP430PROG_USB_INTERFACE_PROTOCOL"] != 0x01:
+        if fw["BRIDGE_USB_INTERFACE_PROTOCOL"] != 0x01:
             raise Fail("default interface protocol is not 0x01")
         ep0_mps = check_device(arrays["desc_device"], fw,
                                dh["USB_DESC_STRING_COUNT"])
         endpoints = check_config(arrays["desc_config"],
-                                 fw["MSP430PROG_USB_INTERFACE_PROTOCOL"])
-        check_string(arrays["desc_string_0"], None, fw["MSP430PROG_USB_LANGID"])
+                                 fw["BRIDGE_USB_INTERFACE_PROTOCOL"])
+        check_string(arrays["desc_string_0"], None, fw["BRIDGE_USB_LANGID"])
         check_string(arrays["desc_string_1"], DEFAULT_MANUFACTURER)
         check_string(arrays["desc_string_2"], DEFAULT_PRODUCT)
         if len(arrays["desc_string_1"]) != (
-                2 + 2 * fw["MSP430PROG_USB_MANUFACTURER_CHARS"]):
+                2 + 2 * fw["BRIDGE_USB_MANUFACTURER_CHARS"]):
             raise Fail("manufacturer string bytes do not match character count")
         if len(arrays["desc_string_2"]) != (
-                2 + 2 * fw["MSP430PROG_USB_PRODUCT_CHARS"]):
+                2 + 2 * fw["BRIDGE_USB_PRODUCT_CHARS"]):
             raise Fail("product string bytes do not match character count")
-        if fw["MSP430PROG_USB_MANUFACTURER_CHARS"] != 10 or \
-                fw["MSP430PROG_USB_PRODUCT_CHARS"] != 21:
+        if fw["BRIDGE_USB_MANUFACTURER_CHARS"] != 10 or \
+                fw["BRIDGE_USB_PRODUCT_CHARS"] != 21:
             raise Fail("default string character counts changed from 10/21")
         # Build-time USB identity profiles: same 10/21 char descriptor sizes
         # as the neutral default, with consistent UTF-16LE bytes.
         for profile_name, mfr, product in PROFILE_IDENTITIES:
             pchars, pdescs = parse_profile_strings(
                 os.path.join(PROFILES_DIR, profile_name + ".h"), macros)
-            if pchars["MSP430PROG_USB_MANUFACTURER_CHARS"] != len(mfr):
+            if pchars["BRIDGE_USB_MANUFACTURER_CHARS"] != len(mfr):
                 raise Fail("%s profile manufacturer character count != %d"
                            % (profile_name, len(mfr)))
-            if pchars["MSP430PROG_USB_PRODUCT_CHARS"] != len(product):
+            if pchars["BRIDGE_USB_PRODUCT_CHARS"] != len(product):
                 raise Fail("%s profile product character count != %d"
                            % (profile_name, len(product)))
             if len(pdescs["manufacturer"]) != 22 or \
@@ -371,11 +371,11 @@ def main():
             check_string(pdescs["manufacturer"], mfr)
             check_string(pdescs["product"], product)
             if len(pdescs["manufacturer"]) != (
-                    2 + 2 * pchars["MSP430PROG_USB_MANUFACTURER_CHARS"]):
+                    2 + 2 * pchars["BRIDGE_USB_MANUFACTURER_CHARS"]):
                 raise Fail("%s profile manufacturer bytes != character count"
                            % profile_name)
             if len(pdescs["product"]) != (
-                    2 + 2 * pchars["MSP430PROG_USB_PRODUCT_CHARS"]):
+                    2 + 2 * pchars["BRIDGE_USB_PRODUCT_CHARS"]):
                 raise Fail("%s profile product bytes != character count"
                            % profile_name)
         for bank_name in ("USB_CDC_EP0_BANKS", "USB_CDC_NOTIFY_BANKS",
@@ -383,12 +383,12 @@ def main():
             if fw[bank_name] not in (1, 2):
                 raise Fail("%s must be 1 or 2 (got %d)"
                            % (bank_name, fw[bank_name]))
-        dpram_limit = fw["MSP430PROG_USB_DPRAM_BYTES"]
+        dpram_limit = fw["BRIDGE_USB_DPRAM_BYTES"]
         if dpram_limit > 176:
-            raise Fail("MSP430PROG_USB_DPRAM_BYTES %d exceeds ATmega16U2 "
+            raise Fail("BRIDGE_USB_DPRAM_BYTES %d exceeds ATmega16U2 "
                        "176 bytes" % dpram_limit)
         # C18: apply EPBK bank multipliers, matching fw_config.h's
-        # MSP430PROG_USB_DPRAM_BUDGET compile-time guard.
+        # BRIDGE_USB_DPRAM_BUDGET compile-time guard.
         dpram = (ep0_mps * fw["USB_CDC_EP0_BANKS"] +
                  endpoints[0x81] * fw["USB_CDC_NOTIFY_BANKS"] +
                  endpoints[0x02] * fw["USB_CDC_BULK_OUT_BANKS"] +

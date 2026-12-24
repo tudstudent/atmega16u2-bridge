@@ -1,4 +1,4 @@
-# Native host tests for the MSP430Prog ATmega16U2 USB bridge firmware.
+# Native host tests for the ATmega16U2 USB bridge firmware.
 #
 #   make          build and run test_usb_cdc, the AVR HAL simulation tests
 #                 and the static descriptor check

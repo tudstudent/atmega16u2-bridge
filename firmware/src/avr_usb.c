@@ -1,7 +1,7 @@
 /*
  * avr_usb.c - ATmega16U2 USB device controller hardware layer.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * Register usage follows the ATmega8U2/16U2/32U2 datasheet (7799):
  *   20.5.3 / 8.10 PLL (16 MHz / 2 -> 8 MHz input, PLLP0 = PINDIV = 1)

@@ -1,7 +1,7 @@
 /*
  * test_usb_cdc.c - native host tests for the ATmega16U2 bridge firmware.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * Exercises the portable sources compiled for the AVR: ring buffers, UART
  * baud table, mode selector, USB descriptors, standard control requests,
@@ -86,9 +86,9 @@ static void test_descriptors(void)
     CHECK_EQ(rd(d, 5), 0x00);
     CHECK_EQ(rd(d, 6), 0x00);
     CHECK_EQ(rd(d, 7), USB_CDC_EP0_MPS);
-    CHECK_EQ(rd16(d, 8), MSP430PROG_USB_VID);
-    CHECK_EQ(rd16(d, 10), MSP430PROG_USB_PID);
-    CHECK_EQ(rd16(d, 12), MSP430PROG_USB_BCD_DEVICE);
+    CHECK_EQ(rd16(d, 8), BRIDGE_USB_VID);
+    CHECK_EQ(rd16(d, 10), BRIDGE_USB_PID);
+    CHECK_EQ(rd16(d, 12), BRIDGE_USB_BCD_DEVICE);
     CHECK_EQ(rd(d, 14), 1);
     CHECK_EQ(rd(d, 15), 2);
     CHECK_EQ(rd(d, 16), 0); /* C01: iSerialNumber = 0, no serial string */
@@ -96,9 +96,9 @@ static void test_descriptors(void)
 
     /* Default identity is the Arduino Mega 2560 (0x2341:0x0042); C07 keeps
      * bcdDevice 0x0100 for stock/Arduino compatibility. */
-    CHECK_EQ(MSP430PROG_USB_VID, 0x2341);
-    CHECK_EQ(MSP430PROG_USB_PID, 0x0042);
-    CHECK_EQ(MSP430PROG_USB_BCD_DEVICE, 0x0100);
+    CHECK_EQ(BRIDGE_USB_VID, 0x2341);
+    CHECK_EQ(BRIDGE_USB_PID, 0x0042);
+    CHECK_EQ(BRIDGE_USB_BCD_DEVICE, 0x0100);
 
     c = usb_desc_config(&clen);
     CHECK(c != NULL);
@@ -367,7 +367,7 @@ static long baud_actual(uint32_t baud)
         return -1;
     }
     div = u2x ? (8L * ((long)ubrr + 1L)) : (16L * ((long)ubrr + 1L));
-    return (long)(MSP430PROG_F_CPU / (uint32_t)div);
+    return (long)(BRIDGE_F_CPU / (uint32_t)div);
 }
 
 static void test_baud_params(void)
@@ -379,15 +379,15 @@ static void test_baud_params(void)
     CHECK_EQ(LINK_BAUD, 1000000UL);
     CHECK_EQ(LINK_U2X, 0);
     CHECK_EQ(LINK_UBRR, 0);
-    CHECK_EQ(MSP430PROG_PROBE_BAUD, LINK_BAUD);
+    CHECK_EQ(BRIDGE_PROBE_BAUD, LINK_BAUD);
 
     /* Probe rate: exact 1 Mbaud with U2X=0, UBRR=0. */
-    CHECK_EQ(mode_sel_baud_params(MSP430PROG_PROBE_BAUD, &u2x, &ubrr), 1);
+    CHECK_EQ(mode_sel_baud_params(BRIDGE_PROBE_BAUD, &u2x, &ubrr), 1);
     CHECK_EQ(u2x, LINK_U2X);
     CHECK_EQ(ubrr, LINK_UBRR);
     CHECK_EQ(u2x, 0);
     CHECK_EQ(ubrr, 0);
-    CHECK_EQ(baud_actual(MSP430PROG_PROBE_BAUD), 1000000L);
+    CHECK_EQ(baud_actual(BRIDGE_PROBE_BAUD), 1000000L);
 
     /* 57600 uses the Arduino core exception: U2X=0, UBRR=16. */
     CHECK_EQ(mode_sel_baud_params(57600UL, &u2x, &ubrr), 1);
@@ -489,7 +489,7 @@ static void test_mode_selector(void)
     /* 2 Mbaud is virtual metadata: no physical rate, no pass-through. */
     mode_sel_on_line_coding(&m, 2000000UL, 0, 0, 8);
     CHECK_EQ(m.mode, MODE_PROBE);
-    CHECK_EQ(m.uart_baud, MSP430PROG_PROBE_BAUD);
+    CHECK_EQ(m.uart_baud, BRIDGE_PROBE_BAUD);
     CHECK_EQ(m.uart_baud, 1000000UL);
     CHECK_EQ(m.uart_dirty, 0);
     CHECK_EQ(m.dtr_out_high, 1);
@@ -842,7 +842,7 @@ static void test_rx_activity_semantics(void)
     CHECK_EQ(m.idle_ms, 4999);
     mode_sel_tick(&m, 1);
     CHECK_EQ(m.mode, MODE_PROBE);
-    CHECK_EQ(m.uart_baud, MSP430PROG_PROBE_BAUD);
+    CHECK_EQ(m.uart_baud, BRIDGE_PROBE_BAUD);
 
     /*
      * Overflow interaction: the RX ISR still sets the sticky activity flag
@@ -2010,7 +2010,7 @@ static void test_cdc_requests(void)
     CHECK_EQ(u.mode.coding_8n1, 1);
     CHECK_EQ(u.mode.coding_valid, 0);
     CHECK_EQ(u.mode.mode, MODE_PROBE);
-    CHECK_EQ(u.mode.uart_baud, MSP430PROG_PROBE_BAUD);
+    CHECK_EQ(u.mode.uart_baud, BRIDGE_PROBE_BAUD);
     CHECK_EQ(u.mode.uart_baud, 1000000UL);
     CHECK_EQ(u.mode.uart_dirty, 0);
     CHECK_EQ(u.mode.dtr_out_high, 1);
@@ -2315,13 +2315,13 @@ static void test_bulk_path(void)
     CHECK_EQ(u.in.zlp_since_ms, 2000);
     CHECK_EQ(len, 0);
     CHECK_EQ(usb_cdc_in_plan(&u, &rx, 2000, 249u, &len), CDC_IN_NONE);
-    if (MSP430PROG_IN_ZLP_GRACE_MS > 1u) {
+    if (BRIDGE_IN_ZLP_GRACE_MS > 1u) {
         CHECK_EQ(usb_cdc_in_plan(&u, &rx,
-                                 (uint16_t)(2000 + MSP430PROG_IN_ZLP_GRACE_MS - 1u),
+                                 (uint16_t)(2000 + BRIDGE_IN_ZLP_GRACE_MS - 1u),
                                  0u, &len), CDC_IN_NONE);
     }
     CHECK_EQ(usb_cdc_in_plan(&u, &rx,
-                             (uint16_t)(2000 + MSP430PROG_IN_ZLP_GRACE_MS),
+                             (uint16_t)(2000 + BRIDGE_IN_ZLP_GRACE_MS),
                              0u, &len), CDC_IN_ZLP);
     CHECK_EQ(len, 0);
     usb_cdc_in_sent(&u, 0);
@@ -2451,18 +2451,18 @@ static void test_bulk_path(void)
     CHECK_EQ(u.in.zlp_due, 0);
 
     /* Sweep latch points on both sides of the wrap: the flush must occur
-     * exactly MSP430PROG_IN_FLUSH_MS later modulo 65536, never earlier. */
+     * exactly BRIDGE_IN_FLUSH_MS later modulo 65536, never earlier. */
     for (i = 0; i < 32u; i++) {
         uint16_t latch = (uint16_t)(0xFFF0u + i);
         uint16_t flush_at =
-            (uint16_t)(latch + (uint16_t)MSP430PROG_IN_FLUSH_MS);
+            (uint16_t)(latch + (uint16_t)BRIDGE_IN_FLUSH_MS);
         usb_cdc_data_reset(&u);
         ring_flush(&rx);
         CHECK_EQ(ring_push(&rx, (uint8_t)(0x30u + i)), 1);
         CHECK_EQ(usb_cdc_in_plan(&u, &rx, latch, 0u, &len), CDC_IN_NONE);
         CHECK_EQ(u.in.partial_waiting, 1);
         CHECK_EQ(u.in.partial_since_ms, latch);
-        if (MSP430PROG_IN_FLUSH_MS > 1u) {
+        if (BRIDGE_IN_FLUSH_MS > 1u) {
             CHECK_EQ(usb_cdc_in_plan(&u, &rx,
                                      (uint16_t)(flush_at - 1u), 0u, &len),
                      CDC_IN_NONE);
@@ -2662,7 +2662,7 @@ static void test_b06_deferred_zlp_and_adaptive_flush(void)
     uint8_t short_len;
     uint8_t zlp_packets;
     uint16_t step;
-    const uint8_t ticks_per_ms = (uint8_t)MSP430PROG_TIME_TICKS_PER_MS;
+    const uint8_t ticks_per_ms = (uint8_t)BRIDGE_TIME_TICKS_PER_MS;
 
     ring_init(&rx, storage, 128);
     usb_cdc_init(&u);
@@ -2686,13 +2686,13 @@ static void test_b06_deferred_zlp_and_adaptive_flush(void)
     CHECK_EQ(len, 0);
     /* Sub-ms ticks do not expire a millisecond grace. */
     CHECK_EQ(usb_cdc_in_plan(&u, &rx, 100, 249u, &len), CDC_IN_NONE);
-    if (MSP430PROG_IN_ZLP_GRACE_MS > 1u) {
+    if (BRIDGE_IN_ZLP_GRACE_MS > 1u) {
         CHECK_EQ(usb_cdc_in_plan(&u, &rx,
-                                 (uint16_t)(100 + MSP430PROG_IN_ZLP_GRACE_MS - 1u),
+                                 (uint16_t)(100 + BRIDGE_IN_ZLP_GRACE_MS - 1u),
                                  0u, &len), CDC_IN_NONE);
     }
     CHECK_EQ(usb_cdc_in_plan(&u, &rx,
-                             (uint16_t)(100 + MSP430PROG_IN_ZLP_GRACE_MS),
+                             (uint16_t)(100 + BRIDGE_IN_ZLP_GRACE_MS),
                              0u, &len), CDC_IN_ZLP);
     CHECK_EQ(len, 0);
     usb_cdc_in_sent(&u, 0);
@@ -2785,7 +2785,7 @@ static void test_b06_deferred_zlp_and_adaptive_flush(void)
 
     /* Worst-case bound with continuing activity: at 57600 baud bytes arrive
      * every 44 ticks, resetting the 132-tick idle gap, so the packet must
-     * still flush at MSP430PROG_IN_FLUSH_MS (250 ticks = 1 ms). */
+     * still flush at BRIDGE_IN_FLUSH_MS (250 ticks = 1 ms). */
     usb_cdc_data_reset(&u);
     ring_flush(&rx);
     u.mode.uart_baud = 57600UL;
@@ -2802,7 +2802,7 @@ static void test_b06_deferred_zlp_and_adaptive_flush(void)
      * both the idle gap (29 < 132) and the window (249 < 250) hold it back. */
     CHECK_EQ(usb_cdc_in_plan(&u, &rx, 400, 249u, &len), CDC_IN_NONE);
     CHECK_EQ(usb_cdc_in_plan(&u, &rx,
-                             (uint16_t)(400 + MSP430PROG_IN_FLUSH_MS),
+                             (uint16_t)(400 + BRIDGE_IN_FLUSH_MS),
                              0u, &len), CDC_IN_DATA);
     CHECK_EQ(len, 6);
     CHECK_EQ(ring_pop_buf(&rx, buf, len), 6);
@@ -2815,7 +2815,7 @@ static void test_b06_deferred_zlp_and_adaptive_flush(void)
      * activity sample across the wrap still hits the 1 ms bound. */
     usb_cdc_data_reset(&u);
     ring_flush(&rx);
-    u.mode.uart_baud = MSP430PROG_PROBE_BAUD;
+    u.mode.uart_baud = BRIDGE_PROBE_BAUD;
     CHECK_EQ(ring_push(&rx, 0xA1u), 1);
     CHECK_EQ(usb_cdc_in_plan(&u, &rx, 0xFFFFu, 240u, &len), CDC_IN_NONE);
     CHECK_EQ(u.in.partial_since_ms, 0xFFFFu);
@@ -2852,7 +2852,7 @@ static void test_b06_deferred_zlp_and_adaptive_flush(void)
      * back to the probe rate). */
     usb_cdc_data_reset(&u);
     ring_flush(&rx);
-    u.mode.uart_baud = MSP430PROG_PROBE_BAUD;
+    u.mode.uart_baud = BRIDGE_PROBE_BAUD;
     CHECK_EQ(ring_push(&rx, 0xD1u), 1);
     CHECK_EQ(usb_cdc_in_plan(&u, &rx, 500, 200u, &len), CDC_IN_NONE);
     /* Bogus earlier tick in the same ms clamps elapsed to 0, never flushes. */
@@ -2980,7 +2980,7 @@ static void test_b06_deferred_zlp_and_adaptive_flush(void)
     CHECK_EQ(u.in.zlp_waiting, 1);
     CHECK_EQ(u.in.zlp_since_ms, 0xFFFFu);
     CHECK_EQ(usb_cdc_in_plan(&u, &rx, 0xFFFFu, 249u, &len), CDC_IN_NONE);
-    if (MSP430PROG_IN_ZLP_GRACE_MS == 1u) {
+    if (BRIDGE_IN_ZLP_GRACE_MS == 1u) {
         CHECK_EQ(usb_cdc_in_plan(&u, &rx, 0x0000u, 0u, &len), CDC_IN_ZLP);
         CHECK_EQ(len, 0);
     }
@@ -3421,10 +3421,10 @@ static void test_flush_packetizer_reset(void)
     CHECK_EQ(usb_cdc_in_plan(&u, &rx, 2000, 0u, &len), CDC_IN_NONE);
     CHECK_EQ(u.in.partial_waiting, 1);
     CHECK_EQ(u.in.partial_since_ms, 2000);
-    if (MSP430PROG_IN_FLUSH_MS > 1u) {
-        CHECK_EQ(usb_cdc_in_plan(&u, &rx, (uint16_t)(2000 + MSP430PROG_IN_FLUSH_MS - 1u), 0u, &len), CDC_IN_NONE);
+    if (BRIDGE_IN_FLUSH_MS > 1u) {
+        CHECK_EQ(usb_cdc_in_plan(&u, &rx, (uint16_t)(2000 + BRIDGE_IN_FLUSH_MS - 1u), 0u, &len), CDC_IN_NONE);
     }
-    CHECK_EQ(usb_cdc_in_plan(&u, &rx, (uint16_t)(2000 + MSP430PROG_IN_FLUSH_MS), 0u, &len), CDC_IN_DATA);
+    CHECK_EQ(usb_cdc_in_plan(&u, &rx, (uint16_t)(2000 + BRIDGE_IN_FLUSH_MS), 0u, &len), CDC_IN_DATA);
     CHECK_EQ(len, 5);
     CHECK_EQ(ring_pop_buf(&rx, buf, len), 5);
     CHECK_EQ(buf[0], 0x30);
@@ -3446,10 +3446,10 @@ static void test_flush_packetizer_reset(void)
     CHECK_EQ(usb_cdc_in_plan(&u, &rx, 3001, 0u, &len), CDC_IN_NONE);
     CHECK_EQ(u.in.partial_waiting, 1);
     CHECK_EQ(u.in.partial_since_ms, 3001);
-    if (MSP430PROG_IN_FLUSH_MS > 1u) {
-        CHECK_EQ(usb_cdc_in_plan(&u, &rx, (uint16_t)(3001 + MSP430PROG_IN_FLUSH_MS - 1u), 0u, &len), CDC_IN_NONE);
+    if (BRIDGE_IN_FLUSH_MS > 1u) {
+        CHECK_EQ(usb_cdc_in_plan(&u, &rx, (uint16_t)(3001 + BRIDGE_IN_FLUSH_MS - 1u), 0u, &len), CDC_IN_NONE);
     }
-    CHECK_EQ(usb_cdc_in_plan(&u, &rx, (uint16_t)(3001 + MSP430PROG_IN_FLUSH_MS), 0u, &len), CDC_IN_DATA);
+    CHECK_EQ(usb_cdc_in_plan(&u, &rx, (uint16_t)(3001 + BRIDGE_IN_FLUSH_MS), 0u, &len), CDC_IN_DATA);
     CHECK_EQ(len, 3);
     CHECK_EQ(ring_pop_buf(&rx, buf, len), 3);
     CHECK_EQ(buf[0], 0x50);
@@ -3513,9 +3513,9 @@ static void test_configuration_reset(void)
     CHECK_EQ(u.mode.dtr, 0);
     CHECK_EQ(u.mode.rts, 0);
     CHECK_EQ(u.mode.coding_valid, 0);
-    CHECK_EQ(u.mode.coding_baud, MSP430PROG_PROBE_BAUD);
+    CHECK_EQ(u.mode.coding_baud, BRIDGE_PROBE_BAUD);
     CHECK_EQ(u.mode.coding_8n1, 1);
-    CHECK_EQ(u.mode.uart_baud, MSP430PROG_PROBE_BAUD);
+    CHECK_EQ(u.mode.uart_baud, BRIDGE_PROBE_BAUD);
     CHECK_EQ(u.mode.uart_dirty, 1);
     CHECK_EQ(u.control_line_state, 0);
     CHECK_EQ(u.notify_pending, 0);
@@ -3581,8 +3581,8 @@ static void test_configuration_reset(void)
     CHECK_EQ(u.mode.dtr, 0);
     CHECK_EQ(u.mode.rts, 0);
     CHECK_EQ(u.mode.coding_valid, 0);
-    CHECK_EQ(u.mode.coding_baud, MSP430PROG_PROBE_BAUD);
-    CHECK_EQ(u.mode.uart_baud, MSP430PROG_PROBE_BAUD);
+    CHECK_EQ(u.mode.coding_baud, BRIDGE_PROBE_BAUD);
+    CHECK_EQ(u.mode.uart_baud, BRIDGE_PROBE_BAUD);
     CHECK_EQ(u.mode.uart_dirty, 1);
     CHECK_EQ(u.control_line_state, 0);
     CHECK_EQ(u.notify_pending, 1);
@@ -3619,7 +3619,7 @@ static void test_configuration_reset(void)
     CHECK_EQ(u.mode.mode, MODE_PROBE);
     CHECK_EQ(u.mode.dtr_out_high, 1);
     CHECK_EQ(u.mode.coding_valid, 0);
-    CHECK_EQ(u.mode.uart_baud, MSP430PROG_PROBE_BAUD);
+    CHECK_EQ(u.mode.uart_baud, BRIDGE_PROBE_BAUD);
     CHECK_EQ(u.mode.uart_dirty, 1);
     CHECK_EQ(u.notify_pending, 1);
     CHECK_EQ(u.serial_state, CDC_SERIAL_STATE_DCD | CDC_SERIAL_STATE_DSR);
@@ -3826,13 +3826,13 @@ static void test_in_reset_without_flush(void)
     CHECK_EQ(u.in.partial_since_ms, 1500);
     CHECK_EQ(u.in.partial_idle_ticks, 9);
     CHECK_EQ(u.in.partial_last_count, 5);
-    if (MSP430PROG_IN_FLUSH_MS > 1u) {
+    if (BRIDGE_IN_FLUSH_MS > 1u) {
         CHECK_EQ(usb_cdc_in_plan(&u, &rx,
-                                 (uint16_t)(1500 + MSP430PROG_IN_FLUSH_MS - 1u), 0u,
+                                 (uint16_t)(1500 + BRIDGE_IN_FLUSH_MS - 1u), 0u,
                                  &len), CDC_IN_NONE);
     }
     CHECK_EQ(usb_cdc_in_plan(&u, &rx,
-                             (uint16_t)(1500 + MSP430PROG_IN_FLUSH_MS), 0u, &len),
+                             (uint16_t)(1500 + BRIDGE_IN_FLUSH_MS), 0u, &len),
              CDC_IN_DATA);
     CHECK_EQ(len, 5);
     CHECK_EQ(ring_pop_buf(&rx, buf, len), 5);
@@ -3859,7 +3859,7 @@ static void test_in_reset_without_flush(void)
     CHECK_EQ(u.in.partial_waiting, 1);
     CHECK_EQ(u.in.partial_since_ms, 2001);
     CHECK_EQ(usb_cdc_in_plan(&u, &rx,
-                             (uint16_t)(2001 + MSP430PROG_IN_FLUSH_MS), 0u, &len),
+                             (uint16_t)(2001 + BRIDGE_IN_FLUSH_MS), 0u, &len),
              CDC_IN_DATA);
     CHECK_EQ(len, 3);
     CHECK_EQ(ring_pop_buf(&rx, buf, len), 3);
@@ -3894,7 +3894,7 @@ static uint32_t ref_elapsed_ticks(uint16_t now_ms, uint8_t now_tick,
                                   uint16_t since_ms, uint8_t since_tick)
 {
     uint32_t dms = (uint16_t)(now_ms - since_ms);
-    int32_t ticks = (int32_t)(dms * (uint32_t)MSP430PROG_TIME_TICKS_PER_MS) +
+    int32_t ticks = (int32_t)(dms * (uint32_t)BRIDGE_TIME_TICKS_PER_MS) +
                     (int32_t)now_tick - (int32_t)since_tick;
 
     return (ticks > 0) ? (uint32_t)ticks : 0u;
@@ -4000,12 +4000,12 @@ static void test_t30_in_plan_avail_and_timing(void)
         }
     }
 
-    /* Flush upper bound (MSP430PROG_IN_FLUSH_MS): isolate the partial_since
+    /* Flush upper bound (BRIDGE_IN_FLUSH_MS): isolate the partial_since
      * comparison by making activity equal to now (idle threshold not due). */
     {
         uint32_t flush_ticks =
-            (uint32_t)MSP430PROG_IN_FLUSH_MS *
-            (uint32_t)MSP430PROG_TIME_TICKS_PER_MS;
+            (uint32_t)BRIDGE_IN_FLUSH_MS *
+            (uint32_t)BRIDGE_TIME_TICKS_PER_MS;
         static const uint8_t tick_cases[] = {0u, 1u, 249u};
         uint8_t ti;
         uint8_t tj;
@@ -4179,9 +4179,9 @@ static void test_reset_behaviour(void)
     CHECK_EQ(u.mode.dtr, 0);
     CHECK_EQ(u.mode.rts, 0);
     CHECK_EQ(u.mode.coding_valid, 0);
-    CHECK_EQ(u.mode.coding_baud, MSP430PROG_PROBE_BAUD);
+    CHECK_EQ(u.mode.coding_baud, BRIDGE_PROBE_BAUD);
     CHECK_EQ(u.mode.coding_8n1, 1);
-    CHECK_EQ(u.mode.uart_baud, MSP430PROG_PROBE_BAUD);
+    CHECK_EQ(u.mode.uart_baud, BRIDGE_PROBE_BAUD);
     CHECK_EQ(u.mode.uart_dirty, 1);
     CHECK_EQ(u.control_line_state, 0);
     CHECK_EQ(u.notify_pending, 0);

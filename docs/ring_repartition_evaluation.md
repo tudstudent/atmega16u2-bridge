@@ -12,9 +12,9 @@ measured evidence.
 
 Keep the current production ring layout unchanged:
 
-- RX ring `MSP430PROG_RX_RING_SIZE = 128` (127 usable bytes = 1.27 ms at
+- RX ring `BRIDGE_RX_RING_SIZE = 128` (127 usable bytes = 1.27 ms at
   1 Mbaud 8N1).
-- TX ring `MSP430PROG_TX_RING_SIZE = 128` (127 usable bytes = 1.27 ms at
+- TX ring `BRIDGE_TX_RING_SIZE = 128` (127 usable bytes = 1.27 ms at
   1 Mbaud 8N1).
 - Power-of-two sizes, single-byte wrapped `head`/`tail`, one reserved slot,
   mask-based indexing, and the specialized T14 RX ISR.

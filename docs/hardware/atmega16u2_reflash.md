@@ -284,7 +284,9 @@ s.close()
 ## 7. Probe mode checks (default personality)
 
 Setup: 2560 running MSP430Prog built with default
-`MSP430PROG_HOST_BAUD=1000000UL` (1,000,000 8N1 on USART0, PE0/PE1).
+`MSP430PROG_HOST_BAUD=1000000UL` (1,000,000 8N1 on USART0, PE0/PE1). That
+macro belongs to the downstream MSP430Prog 2560 firmware, not to this
+bridge's neutral `BRIDGE_*` namespace.
 
 1. **OpenOCD `ti_fet` integration**
    - Connect OpenOCD (with the openocd workstream's ti_fet patches/build)
@@ -319,7 +321,7 @@ Setup: 2560 running MSP430Prog built with default
      Partial 1..63-byte packets use T19 adaptive idle-gap flush (3 UART byte
      times, ~36 us threshold at 1 Mbaud, worst case 1 ms); an empty ring after
      a full 64-byte packet defers the terminating ZLP for up to the 1 ms
-     grace (`MSP430PROG_IN_ZLP_GRACE_MS`) before using an IN transaction.
+     grace (`BRIDGE_IN_ZLP_GRACE_MS`) before using an IN transaction.
    - Latency: a 4-byte response should arrive within a few milliseconds
      (adaptive initial partial flush ~36 us at 1 Mbaud + deferred-ZLP grace
      up to 1 ms when a ZLP is owed + USB frame scheduling). Hardware E06

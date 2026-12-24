@@ -385,7 +385,7 @@ a results table as a measurement.
 1. Flash the custom 16U2 image under test (record its SHA-256 with `--image` or
    `--image-hash`; see `../docs/updating-16u2.md` for the flashing procedure).
 2. Flash `host/bench_2560/bench_2560.ino` to the ATmega2560. The sketch is a
-   benchmark test peer, not MSP430Prog application firmware: it configures
+   benchmark test peer, not application firmware: it configures
    USART0 for exact 1,000,000 8N1 (`U2X0=1`, `UBRR0=1`), implements the
    line/binary protocol (`PING`/`RESET`/`STATS`/`SINK`/`SOURCE`/`ECHO`/
    `DUPLEX`) documented in the script/sketch headers, and reports its own RX
@@ -496,9 +496,9 @@ Markdown is the human-readable report. A hardware record includes:
   record therefore includes host OS/driver/USB scheduling notes; do not infer
   host scheduling from a single run or report a target pass without it.
 * **Latency** is host round-trip time. It includes T19 bulk-IN framing:
-  adaptive idle-gap partial flush (`MSP430PROG_IN_IDLE_BYTES` = 3 UART byte
-  times -> ~36 us threshold at 1 Mbaud, worst-case `MSP430PROG_IN_FLUSH_MS`
-  = 1 ms) and deferred-ZLP grace (`MSP430PROG_IN_ZLP_GRACE_MS` = 1 ms) when
+  adaptive idle-gap partial flush (`BRIDGE_IN_IDLE_BYTES` = 3 UART byte
+  times -> ~36 us threshold at 1 Mbaud, worst-case `BRIDGE_IN_FLUSH_MS`
+  = 1 ms) and deferred-ZLP grace (`BRIDGE_IN_ZLP_GRACE_MS` = 1 ms) when
   a ZLP is owed, plus USB frame scheduling; one-way latency is not measured
   without synchronized clocks. These are expected bounds, not measured
   hardware results.
@@ -507,7 +507,10 @@ Markdown is the human-readable report. A hardware record includes:
   verifies counts/checksums; use a USB analyzer or host driver counters to
   record the 16U2 OverRun bit separately.
 * Results characterize the bridge link with the reference test sketch, not
-  MSP430Prog application behaviour. CPU/main-loop timing and TX scope checks
+  application-level behaviour. Internal firmware/test/tool configuration
+  macros use the neutral `BRIDGE_*` namespace; the legacy MSP430Prog USB
+  identity is only a build-time `USB_PROFILE=msp430prog` profile, not the
+  default. CPU/main-loop timing and TX scope checks
   require external bench instrumentation; record them in the notes rather
   than inferring them from serial throughput.
 * Bootloader pass-through (D06's second acceptance row) is a separate bench

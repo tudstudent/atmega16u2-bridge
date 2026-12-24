@@ -1,7 +1,7 @@
 /*
  * avr_sim.c - bounded host-side ATmega16U2 SFR/register model.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * See avr_sim.h for scope.  Only the registers used by firmware/src/avr_usb.c
  * and avr_uart.c are modeled.  Writes to latched registers are observed on

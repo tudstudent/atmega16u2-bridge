@@ -1,7 +1,7 @@
 /*
  * usb_cdc_proto.h - portable USB CDC ACM control/data state machine.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * This module contains no AVR register accesses.  The AVR hardware layer
  * (avr_usb.c) feeds it SETUP packets and OUT data packets and asks it for
@@ -11,8 +11,8 @@
  * (dwDTERate little-endian, bCharFormat, bParityType, bDataBits); no native
  * struct is ever copied to or from the wire.
  */
-#ifndef MSP430PROG_USB_CDC_PROTO_H
-#define MSP430PROG_USB_CDC_PROTO_H
+#ifndef BRIDGE_USB_CDC_PROTO_H
+#define BRIDGE_USB_CDC_PROTO_H
 
 #include <stdint.h>
 #include "fw_config.h"
@@ -112,19 +112,19 @@ static inline uint8_t usb_cdc_time_sample_ok(uint16_t ms_before,
  * Bulk-IN packetizer timing state (B06/T19).  now_ms is the 16-bit
  * millisecond tick (wrap-safe modular differences); now_tick is the
  * sub-millisecond phase within that millisecond in
- * MSP430PROG_TIME_TICKS_PER_MS units (Timer0 counts).  Callers must pass a
+ * BRIDGE_TIME_TICKS_PER_MS units (Timer0 counts).  Callers must pass a
  * coherent sample as guaranteed by usb_cdc_time_sample_ok()/main.c.
  *
  * Policy summary (see usb_cdc_in_plan() for the executable rules):
  *  - >= 64 queued bytes always produce a full 64-byte packet immediately.
- *  - 1..63 bytes wait for an idle gap of MSP430PROG_IN_IDLE_BYTES UART byte
+ *  - 1..63 bytes wait for an idle gap of BRIDGE_IN_IDLE_BYTES UART byte
  *    times at the current baud (measured in Timer0 ticks) before flushing a
- *    short packet, with a worst-case bound of MSP430PROG_IN_FLUSH_MS from
+ *    short packet, with a worst-case bound of BRIDGE_IN_FLUSH_MS from
  *    when the partial packet was first observed.  Continuous 1 Mbaud traffic
  *    keeps resetting the idle timer and forms full packets instead of being
  *    fragmented, while short responses flush in a few byte times.
  *  - After a full packet (zlp_due), an empty ring defers the terminating
- *    ZLP by MSP430PROG_IN_ZLP_GRACE_MS so a momentary gap in a continuing
+ *    ZLP by BRIDGE_IN_ZLP_GRACE_MS so a momentary gap in a continuing
  *    stream does not consume an IN transaction.  If bytes arrive during the
  *    grace they are framed by the partial rule above (a full packet keeps
  *    zlp_due set, a short packet terminates the transfer).  If the ring is
@@ -301,4 +301,4 @@ void usb_cdc_report_error(usb_cdc_t *u, uint16_t serial_state_bits);
  */
 uint8_t usb_cdc_serial_state_notification(usb_cdc_t *u, uint8_t out[10]);
 
-#endif /* MSP430PROG_USB_CDC_PROTO_H */
+#endif /* BRIDGE_USB_CDC_PROTO_H */

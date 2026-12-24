@@ -1,13 +1,13 @@
 /*
  * mode_sel.c - USB CDC line-coding / DTR mode selector.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  */
 #include "mode_sel.h"
 #include "fw_config.h"
 #include <string.h>
 
-_Static_assert(MSP430PROG_PROBE_BAUD == LINK_BAUD,
+_Static_assert(BRIDGE_PROBE_BAUD == LINK_BAUD,
                "probe mode must use the fixed link rate");
 
 static void set_uart(mode_sel_t *m, uint32_t baud)
@@ -24,7 +24,7 @@ static void enter_probe(mode_sel_t *m)
     m->dtr_out_high = 1;
     m->coding_valid = 0;
     m->idle_ms = 0;
-    set_uart(m, MSP430PROG_PROBE_BAUD);
+    set_uart(m, BRIDGE_PROBE_BAUD);
 }
 
 static void enter_boot(mode_sel_t *m, uint32_t uart_baud)
@@ -46,7 +46,7 @@ static uint32_t coding_target_baud(const mode_sel_t *m)
     }
     if (m->coding_baud == 1200UL) {
         /* 1200-baud touch: maintenance entry at the 2560 bootloader rate. */
-        return MSP430PROG_BOOT_DEFAULT_BAUD;
+        return BRIDGE_BOOT_DEFAULT_BAUD;
     }
     if (mode_sel_baud_whitelisted(m->coding_baud)) {
         return m->coding_baud;
@@ -59,9 +59,9 @@ void mode_sel_init(mode_sel_t *m)
     memset(m, 0, sizeof(*m));
     m->mode = MODE_PROBE;
     m->dtr_out_high = 1;
-    m->uart_baud = MSP430PROG_PROBE_BAUD;
+    m->uart_baud = BRIDGE_PROBE_BAUD;
     m->uart_dirty = 1;
-    m->coding_baud = MSP430PROG_PROBE_BAUD;
+    m->coding_baud = BRIDGE_PROBE_BAUD;
     m->coding_8n1 = 1;
     m->coding_valid = 0;
 }
@@ -89,7 +89,7 @@ uint8_t mode_sel_baud_params(uint32_t baud, uint8_t *u2x, uint16_t *ubrr)
     if (baud == 0) {
         return 0;
     }
-    if (baud == MSP430PROG_PROBE_BAUD) {
+    if (baud == BRIDGE_PROBE_BAUD) {
         /*
          * Fixed probe link: build-time constants only, resolved before the
          * bootloader whitelist so whitelist changes can never alter it.
@@ -101,7 +101,7 @@ uint8_t mode_sel_baud_params(uint32_t baud, uint8_t *u2x, uint16_t *ubrr)
     /* Everything below is bootloader pass-through eligibility/rates only. */
     if (baud == 57600UL) {
         /* Same exception the Arduino core makes for 57600 at 16 MHz. */
-        ub = (MSP430PROG_F_CPU / (16UL * baud)) - 1UL;
+        ub = (BRIDGE_F_CPU / (16UL * baud)) - 1UL;
         *u2x = 0;
         *ubrr = (uint16_t)ub;
         return 1;
@@ -110,7 +110,7 @@ uint8_t mode_sel_baud_params(uint32_t baud, uint8_t *u2x, uint16_t *ubrr)
         return 0;
     }
     /* U2X=1: round(F_CPU / (8 * baud)) - 1. */
-    ub = (MSP430PROG_F_CPU + 4UL * baud) / (8UL * baud);
+    ub = (BRIDGE_F_CPU + 4UL * baud) / (8UL * baud);
     if (ub < 1UL) {
         ub = 1UL;
     }
@@ -201,7 +201,7 @@ void mode_sel_tick(mode_sel_t *m, uint16_t elapsed_ms)
     if (m->mode != MODE_BOOTLOADER || elapsed_ms == 0) {
         return;
     }
-    if ((uint32_t)m->idle_ms + elapsed_ms >= MSP430PROG_BOOT_IDLE_TIMEOUT_MS) {
+    if ((uint32_t)m->idle_ms + elapsed_ms >= BRIDGE_BOOT_IDLE_TIMEOUT_MS) {
         enter_probe(m);
     } else {
         m->idle_ms = (uint16_t)(m->idle_ms + elapsed_ms);

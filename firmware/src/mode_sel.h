@@ -1,7 +1,7 @@
 /*
  * mode_sel.h - USB CDC line-coding / DTR mode selector.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Part of the standalone ATmega16U2 USB bridge project, GPL-3.0-or-later.
  *
  * Pure C (no AVR registers) so the rules can be exercised by host tests.
  * The selector decides whether the bridge is in probe mode (UART1 fixed at
@@ -25,7 +25,7 @@
  *      low, producing the falling edge that C7 couples into the 2560 RESET.
  *   3. While in pass-through: another whitelisted 8N1 coding retunes UART1
  *      without a new reset; any other baud/framing or
- *      MSP430PROG_BOOT_IDLE_TIMEOUT_MS of inactivity returns to probe mode.
+ *      BRIDGE_BOOT_IDLE_TIMEOUT_MS of inactivity returns to probe mode.
  *      DTR deassert does NOT end pass-through: it releases PD7 high (stock
  *      DTR polarity) and keeps the mode and selected UART rate, so the
  *      standard avrdude/Arduino DTR reset pulse works.  DTR re-assertion
@@ -37,8 +37,8 @@
  *      example OpenOCD opening the port DTR-first after an upload) cannot
  *      enter pass-through.  OpenOCD's 460800 is not whitelisted either.
  */
-#ifndef MSP430PROG_MODE_SEL_H
-#define MSP430PROG_MODE_SEL_H
+#ifndef BRIDGE_MODE_SEL_H
+#define BRIDGE_MODE_SEL_H
 
 #include <stdint.h>
 
@@ -72,7 +72,7 @@ uint8_t mode_sel_baud_whitelisted(uint32_t baud);
 
 /*
  * UART1 divisor calculation for the 16 MHz ATmega16U2.  The fixed probe link
- * rate MSP430PROG_PROBE_BAUD is resolved from the build-time LINK_BAUD /
+ * rate BRIDGE_PROBE_BAUD is resolved from the build-time LINK_BAUD /
  * LINK_U2X / LINK_UBRR constants, independently of the bootloader whitelist.
  * Bootloader whitelist rates use their own divisors: 57600 uses U2X=0,
  * UBRR=16 (as the Arduino core does), the rest use U2X=1 with a rounded
@@ -98,4 +98,4 @@ void mode_sel_activity(mode_sel_t *m);
 /* Advance the pass-through idle timer by elapsed_ms milliseconds. */
 void mode_sel_tick(mode_sel_t *m, uint16_t elapsed_ms);
 
-#endif /* MSP430PROG_MODE_SEL_H */
+#endif /* BRIDGE_MODE_SEL_H */

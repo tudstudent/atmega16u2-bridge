@@ -9,7 +9,7 @@
  * there is no runtime board selection.
  * Every macro in this header is #ifndef-guarded so it can be overridden:
  *
- *   make EXTRA_CFLAGS="-DMSP430PROG_USB_BCD_DEVICE=0x0101u"
+ *   make EXTRA_CFLAGS="-DBRIDGE_USB_BCD_DEVICE=0x0101u"
  *   make CPPFLAGS="-D..."
  *   make BOARD_PROFILE=path/to/my_board.h
  *   make USB_PROFILE=msp430prog      # firmware/profiles/msp430prog.h
@@ -29,19 +29,19 @@
  * power consumption; do not set REGDIS on 5 V boards.  That is a board
  * power-tree decision, not a runtime option of the default profile.
  */
-#ifndef MSP430PROG_BOARD_PROFILE_H
-#define MSP430PROG_BOARD_PROFILE_H
+#ifndef BRIDGE_BOARD_PROFILE_H
+#define BRIDGE_BOARD_PROFILE_H
 
 /*
  * MCU clock.  The Mega 2560 16U2 runs from the board's 16 MHz resonator
  * (fuses, not PLL).  Follow an explicit F_CPU from the build flags unless
- * MSP430PROG_F_CPU itself is overridden.
+ * BRIDGE_F_CPU itself is overridden.
  */
-#ifndef MSP430PROG_F_CPU
+#ifndef BRIDGE_F_CPU
 #ifdef F_CPU
-#define MSP430PROG_F_CPU F_CPU
+#define BRIDGE_F_CPU F_CPU
 #else
-#define MSP430PROG_F_CPU 16000000UL
+#define BRIDGE_F_CPU 16000000UL
 #endif
 #endif
 
@@ -54,20 +54,20 @@
  * (not _BV()) so this header also parses in host builds without <avr/io.h>;
  * main.c applies them to the selected port's DDR/PORT registers.
  */
-#ifndef MSP430PROG_IO_DDR
-#define MSP430PROG_IO_DDR DDRD
+#ifndef BRIDGE_IO_DDR
+#define BRIDGE_IO_DDR DDRD
 #endif
-#ifndef MSP430PROG_IO_PORT
-#define MSP430PROG_IO_PORT PORTD
+#ifndef BRIDGE_IO_PORT
+#define BRIDGE_IO_PORT PORTD
 #endif
-#ifndef MSP430PROG_PIN_DTR
-#define MSP430PROG_PIN_DTR 0x80u /* PD7 */
+#ifndef BRIDGE_PIN_DTR
+#define BRIDGE_PIN_DTR 0x80u /* PD7 */
 #endif
-#ifndef MSP430PROG_PIN_LED_TX
-#define MSP430PROG_PIN_LED_TX 0x20u /* PD5 */
+#ifndef BRIDGE_PIN_LED_TX
+#define BRIDGE_PIN_LED_TX 0x20u /* PD5 */
 #endif
-#ifndef MSP430PROG_PIN_LED_RX
-#define MSP430PROG_PIN_LED_RX 0x10u /* PD4 */
+#ifndef BRIDGE_PIN_LED_RX
+#define BRIDGE_PIN_LED_RX 0x10u /* PD4 */
 #endif
 
 /*
@@ -75,7 +75,7 @@
  * wired to the ATmega2560 USART0 (PE1/PE0), 8N1, fixed at build time.
  * Default: 1,000,000 baud exact at 16 MHz with U2X=0 and UBRR=0
  * (16 MHz / 16 / (UBRR + 1) = 1,000,000 baud).  Override all three together;
- * fw_config.h validates that they divide MSP430PROG_F_CPU exactly and do not
+ * fw_config.h validates that they divide BRIDGE_F_CPU exactly and do not
  * request 2 Mbaud.
  */
 #ifndef LINK_BAUD
@@ -89,11 +89,11 @@
 #endif
 
 /* Stock Arduino Mega 2560 bootloader rate and pass-through idle timeout. */
-#ifndef MSP430PROG_BOOT_DEFAULT_BAUD
-#define MSP430PROG_BOOT_DEFAULT_BAUD 115200UL
+#ifndef BRIDGE_BOOT_DEFAULT_BAUD
+#define BRIDGE_BOOT_DEFAULT_BAUD 115200UL
 #endif
-#ifndef MSP430PROG_BOOT_IDLE_TIMEOUT_MS
-#define MSP430PROG_BOOT_IDLE_TIMEOUT_MS 5000u
+#ifndef BRIDGE_BOOT_IDLE_TIMEOUT_MS
+#define BRIDGE_BOOT_IDLE_TIMEOUT_MS 5000u
 #endif
 
 /*
@@ -112,7 +112,7 @@
  * Mega 2560 compatible bridge carries trademark/USB-IF and host
  * misidentification risk and needs explicit owner/user approval.  Builds can
  * select another identity on the compiler command line, for example:
- *   -DMSP430PROG_USB_VID=0x1209u -DMSP430PROG_USB_PID=0x4301u
+ *   -DBRIDGE_USB_VID=0x1209u -DBRIDGE_USB_PID=0x4301u
  * The host descriptor tests deliberately lock the default 0x2341:0x0042.
  *
  * bcdDevice stays 0x0100 to preserve the historical/stock 16U2 identity and
@@ -123,7 +123,7 @@
  * releases would make the revision distinguishable to host tools, but would
  * change the default identity expected by existing tests and Arduino
  * tooling, so it is NOT changed here; it remains overridable with, for
- * example, -DMSP430PROG_USB_BCD_DEVICE=0x0101u if the owner decides the
+ * example, -DBRIDGE_USB_BCD_DEVICE=0x0101u if the owner decides the
  * extra differentiation is worth the compatibility change.
  *
  * Interface protocol 0x01 ("AT commands (V.250)") in descriptors.c is also
@@ -134,17 +134,17 @@
  * protocol 0x00/0x02 would avoid that probing but can change driver
  * matching, so the default is unchanged; T23 should document the trade-off.
  */
-#ifndef MSP430PROG_USB_VID
-#define MSP430PROG_USB_VID 0x2341u
+#ifndef BRIDGE_USB_VID
+#define BRIDGE_USB_VID 0x2341u
 #endif
-#ifndef MSP430PROG_USB_PID
-#define MSP430PROG_USB_PID 0x0042u
+#ifndef BRIDGE_USB_PID
+#define BRIDGE_USB_PID 0x0042u
 #endif
-#ifndef MSP430PROG_USB_BCD_DEVICE
-#define MSP430PROG_USB_BCD_DEVICE 0x0100u
+#ifndef BRIDGE_USB_BCD_DEVICE
+#define BRIDGE_USB_BCD_DEVICE 0x0100u
 #endif
-#ifndef MSP430PROG_USB_INTERFACE_PROTOCOL
-#define MSP430PROG_USB_INTERFACE_PROTOCOL 0x01u
+#ifndef BRIDGE_USB_INTERFACE_PROTOCOL
+#define BRIDGE_USB_INTERFACE_PROTOCOL 0x01u
 #endif
 
 /*
@@ -152,9 +152,9 @@
  *
  * String descriptor 0 carries the LANGID; string 1 is the manufacturer
  * ("ATmega16U2") and string 2 the product ("ATmega16U2 USB Bridge").
- * MSP430PROG_USB_*_DESC holds the complete UTF-16LE descriptor bytes
+ * BRIDGE_USB_*_DESC holds the complete UTF-16LE descriptor bytes
  * including the two-byte (bLength, bDescriptorType) header, and
- * MSP430PROG_USB_*_CHARS is the number of UTF-16 characters.  The defaults
+ * BRIDGE_USB_*_CHARS is the number of UTF-16 characters.  The defaults
  * are the neutral standalone ATmega16U2 bridge identity (the macro names are
  * kept for compatibility with existing build overrides).  Project profiles
  * under firmware/profiles/ (msp430prog.h, atmegaprog.h) override all four
@@ -165,25 +165,25 @@
  * characters (254 bytes) are allowed.  Override both values together in an
  * alternate board/profile header.
  */
-#ifndef MSP430PROG_USB_LANGID
-#define MSP430PROG_USB_LANGID 0x0409u /* English (United States) */
+#ifndef BRIDGE_USB_LANGID
+#define BRIDGE_USB_LANGID 0x0409u /* English (United States) */
 #endif
-#ifndef MSP430PROG_USB_MANUFACTURER_CHARS
-#define MSP430PROG_USB_MANUFACTURER_CHARS 10u
+#ifndef BRIDGE_USB_MANUFACTURER_CHARS
+#define BRIDGE_USB_MANUFACTURER_CHARS 10u
 #endif
-#ifndef MSP430PROG_USB_MANUFACTURER_DESC
-#define MSP430PROG_USB_MANUFACTURER_DESC \
-    (uint8_t)(2u + 2u * (MSP430PROG_USB_MANUFACTURER_CHARS)), 0x03u, \
+#ifndef BRIDGE_USB_MANUFACTURER_DESC
+#define BRIDGE_USB_MANUFACTURER_DESC \
+    (uint8_t)(2u + 2u * (BRIDGE_USB_MANUFACTURER_CHARS)), 0x03u, \
     0x41u, 0x00u, 0x54u, 0x00u, 0x6Du, 0x00u, 0x65u, 0x00u, \
     0x67u, 0x00u, 0x61u, 0x00u, 0x31u, 0x00u, 0x36u, 0x00u, \
     0x55u, 0x00u, 0x32u, 0x00u
 #endif
-#ifndef MSP430PROG_USB_PRODUCT_CHARS
-#define MSP430PROG_USB_PRODUCT_CHARS 21u
+#ifndef BRIDGE_USB_PRODUCT_CHARS
+#define BRIDGE_USB_PRODUCT_CHARS 21u
 #endif
-#ifndef MSP430PROG_USB_PRODUCT_DESC
-#define MSP430PROG_USB_PRODUCT_DESC \
-    (uint8_t)(2u + 2u * (MSP430PROG_USB_PRODUCT_CHARS)), 0x03u, \
+#ifndef BRIDGE_USB_PRODUCT_DESC
+#define BRIDGE_USB_PRODUCT_DESC \
+    (uint8_t)(2u + 2u * (BRIDGE_USB_PRODUCT_CHARS)), 0x03u, \
     0x41u, 0x00u, 0x54u, 0x00u, 0x6Du, 0x00u, 0x65u, 0x00u, \
     0x67u, 0x00u, 0x61u, 0x00u, 0x31u, 0x00u, 0x36u, 0x00u, \
     0x55u, 0x00u, 0x32u, 0x00u, 0x20u, 0x00u, 0x55u, 0x00u, \
@@ -203,8 +203,8 @@
  * fw_config.h checks the budget with the bank multipliers applied, and
  * avr_usb.c derives UECFG1X (EPSIZE/EPBK/ALLOC) from these same macros.
  */
-#ifndef MSP430PROG_USB_DPRAM_BYTES
-#define MSP430PROG_USB_DPRAM_BYTES 176u
+#ifndef BRIDGE_USB_DPRAM_BYTES
+#define BRIDGE_USB_DPRAM_BYTES 176u
 #endif
 #ifndef USB_CDC_EP0_MPS
 #define USB_CDC_EP0_MPS 16u
@@ -228,4 +228,4 @@
 #define USB_CDC_BULK_IN_BANKS 1u
 #endif
 
-#endif /* MSP430PROG_BOARD_PROFILE_H */
+#endif /* BRIDGE_BOARD_PROFILE_H */
