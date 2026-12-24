@@ -428,7 +428,10 @@ avrdude output is kept for diagnosis; `restore` refuses such a backup.
 
 The custom firmware source and build live in this repository under
 `firmware/` (`make -C firmware TOOLCHAIN_DIR=... all` produces
-`firmware/build/msp430prog_16u2.hex`; the size guard enforces the 12 KiB
+`firmware/build/atmega16u2_bridge.hex` with the neutral `ATmega16U2` /
+`ATmega16U2 USB Bridge` identity; build-time profiles are selected with
+`make ... USB_PROFILE=msp430prog` or `USB_PROFILE=atmegaprog`; the size guard
+enforces the 12 KiB
 application region `0x0000-0x2FFF`). This guide assumes you have an Intel HEX
 image (or a raw `.bin` placed with `--offset`, normally `0x0`) whose data fits
 that application region. Use `manifest build` / `manifest verify` to bind an
@@ -507,17 +510,23 @@ Reads the 16 KiB flash and compares every image byte with the chip. Exit 0 and
 Expected after a successful flash and a fresh USB connection (unplug/replug):
 
 * **Custom firmware:** a USB CDC-ACM device with current source defaults
-  VID/PID `2341:0042`, bcdDevice `0x0100`, manufacturer "MSP430Prog",
-  product "MSP430Prog USB Bridge", `iSerialNumber=0` (no serial string; 3
-  string descriptors total), and the fixed 1 Mbaud 8N1 full-duplex 16U2 <->
+  VID/PID `2341:0042`, bcdDevice `0x0100`, neutral manufacturer/product strings
+  "ATmega16U2" / "ATmega16U2 USB Bridge", `iSerialNumber=0` (no serial string;
+  3 string descriptors total), and the fixed 1 Mbaud 8N1 full-duplex 16U2 <->
   2560 probe link (virtual host line coding; bootloader pass-through is the
-  separate legacy compatibility path). The VID/PID/bcdDevice/protocol values
+  separate legacy compatibility path). Build-time profiles select the legacy
+  "MSP430Prog" / "MSP430Prog USB Bridge" strings (`USB_PROFILE=msp430prog`) or
+  "ATmegaProg" / "ATmegaProg USB Bridge" (`USB_PROFILE=atmegaprog`); there is
+  no runtime selection. The VID/PID/bcdDevice/protocol values
   are intentional Arduino-compatibility defaults with documented
   trademark/host-probing risk (see `BRIDGE_FIRMWARE.md` section 4 and
   `firmware/src/board_profile.h`; overridable via build flags). Verified on
-  the bench 2026-12-24: the custom T30 image enumerated as `2341:0042`
-  "MSP430Prog USB Bridge" (no serial string) on COM13 with Windows 10 22H2
-  build 19045 `usbser.sys`; see [hardware/bench-2026-12-24/README.md](hardware/bench-2026-12-24/README.md).
+  the bench 2026-12-24: the historical pre-rebrand T30 image enumerated as
+  `2341:0042` "MSP430Prog USB Bridge" (no serial string) on COM13 with
+  Windows 10 22H2 build 19045 `usbser.sys`; the current default differs only
+  in descriptor string bytes and `USB_PROFILE=msp430prog` reproduces that
+  legacy image (SHA-256 `6a2f339f…`); see
+  [hardware/bench-2026-12-24/README.md](hardware/bench-2026-12-24/README.md).
 * **Stock firmware** (Mega 2560 R3): Arduino USB-serial CDC device, reported
   USB ID `2341:0042` ("Arduino SA Mega 2560 R3 (CDC ACM)" in community
   `lsusb` output; the exact PID depends on the Arduino firmware revision).
@@ -849,9 +858,11 @@ Guided runbook with exact commands for the current options:
   SHA-256 `1850cf5e…`), stock fuses read **LFUSE `0xFF`, HFUSE `0xD9`,
   EFUSE `0xF4` (HWBE programmed), LOCK `0xFF`**; stock 4 KiB DFU bootloader
   preserved (`0x3000-0x3FFF`, SHA-256 `e441d3c0…`); custom T30 image
-  flashed and readback-verified repeatedly; custom app enumerated as
-  `2341:0042` "MSP430Prog USB Bridge" (no serial string) on COM13/Windows 10
-  22H2 build 19045 `usbser.sys`.
+  flashed and readback-verified repeatedly; historical pre-rebrand T30 custom
+  app enumerated as `2341:0042` "MSP430Prog USB Bridge" (no serial string) on
+  COM13/Windows 10 22H2 build 19045 `usbser.sys` (current default identity is
+  neutral "ATmega16U2" / "ATmega16U2 USB Bridge"; only descriptor string bytes
+  changed; `USB_PROFILE=msp430prog` reproduces the legacy image).
 * Firmware hardware validation (2026-12-24): **E06 CLOSED** —
   `benchmark-20261224-191634.json` `all_verified=true` (tx 500k host
   99.972/device 100.142 kB/s; rx 500k 99.838/99.998; independent full-duplex
@@ -941,7 +952,8 @@ Print or copy this and tick each item.
 - [ ] `verify <image> -B <clock>` reports all bytes match.
 - [ ] `probe` still shows the same fuses/lock as the backup.
 - [ ] Unplug/replug USB: custom device enumerates as CDC ACM `2341:0042`
-      with manufacturer "MSP430Prog", product "MSP430Prog USB Bridge", no
+      with default manufacturer "ATmega16U2", product "ATmega16U2 USB Bridge"
+      (or the selected `USB_PROFILE=msp430prog`/`atmegaprog` strings), no
       serial string (`iSerialNumber=0`, 3 strings); firmware-specific checks
       (1 Mbaud link, host-MCU passthrough) performed per firmware docs.
 

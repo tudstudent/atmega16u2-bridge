@@ -16,6 +16,18 @@ are preserved as generated and are not hand-edited.
   **393/512 B** (guard 400 -> 7 B under; 119 B raw headroom), image SHA-256
   `6a2f339ff6bb9ff98174ec7248c6adf8a967f1e84b0492859fb8e765dd01a877`.
   T30 tracked diff at acceptance `6d307a4f7143b88fa63da0464ece90ba8fc065e3`.
+- **Rebrand note (T34):** the pre-rebrand records in this directory (including
+  all raw `.json`/`.csv`/`.md` records, preserved as generated) used the
+  historical `firmware/build/msp430prog_16u2.hex` artifact path and the legacy
+  MSP430Prog USB strings (`MSP430Prog` / `MSP430Prog USB Bridge`). The current
+  default build output is `firmware/build/atmega16u2_bridge.hex` with neutral
+  strings `ATmega16U2` / `ATmega16U2 USB Bridge`; only descriptor string bytes
+  changed (same 7642/393 build), and `make USB_PROFILE=msp430prog` reproduces
+  the legacy T30 image byte-for-byte with the SHA-256 above. Raw records are
+  not edited. The neutral default image hex SHA-256 `7248f3aa…` was also
+  flashed/readback-verified and enumerated on Windows as
+  `ATmega16U2 USB Bridge`; its post-rebrand 500,000 B independent full-duplex
+  smoke record is `benchmark-20261224-222956` (verified, zero counters).
 - 2560 peer: `host/bench_2560/bench_2560.ino` T31 (DUPLEX independent
   full-duplex mode), flash **10934 B**, RAM **1792 B**, SHA-256
   `F124FEB1E1172E2F81FBBDADAA325FFB85E6E256A9A940A1987CB85D7D08A120`.
@@ -42,6 +54,7 @@ are preserved as generated and are not hand-edited.
 | `benchmark-20261224-185046` | T30 unrolled bulk copies + T27 2560 sketch | T30 one-way/latency record: tx 500,000 B verified host 99.969/device 100.142 kB/s; rx 500,000 B verified host 99.842/device 99.998 kB/s; latency min 0.8217 / mean 0.917 / median 0.9043 / p95 0.9832 / max 1.4557 ms; counters 0; `all_verified=true`, `status=measured_failed` only due strict 100.0 host target. |
 | `benchmark-20261224-191634` | T30 16U2 + T31 2560 independent full-duplex peer | `all_verified=true`, `status=measured_failed` only due strict decimal 100.0 host target. tx 500,000 B verified host 99.972/device 100.142 kB/s; rx 500,000 B verified host 99.838/device 99.998 kB/s; `duplex-independent` 500,000 B each direction verified host 99.815 kB/s (aggregate 199.629 kB/s), device 99.98 kB/s per direction; latency min 0.8414 / mean 0.9732 / median 0.9549 / p95 1.0551 / max 1.8842 ms; warm-up 50k full-duplex/sink/source passed; all counters 0. |
 | `benchmark-20261224-191725` | T30 16U2 + T31 2560 independent full-duplex 1 MB stability | `all_verified=true`, `status=measured_failed` only due strict decimal 100.0 host target. `duplex-independent` **1,000,000 B each direction** verified host 99.825 kB/s (aggregate 199.649 kB/s), device 99.98 kB/s per direction; mismatch/counter fields 0. Only the saved records in this directory are cited as evidence (no unrecorded repeat-run numbers). |
+| `benchmark-20261224-222956` | T34 neutral identity ATmega16U2 USB Bridge smoke | Post-rebrand neutral-default image (`firmware/build/atmega16u2_bridge.hex`, hex SHA `7248f3aa…`; same 7642/393 code, descriptor strings only) `duplex-independent` 500,000 B each direction verified host 99.814 kB/s (aggregate 199.628 kB/s), device 99.98 kB/s, counters 0; `status=measured_failed` only due strict decimal host target. |
 
 Earlier records in this directory are development history, kept for audit
 traceability and not final evidence: `151555` initial baseline (stock/custom
@@ -81,9 +94,12 @@ smokes, `160221`/`160250`/`160252` T27 4 KiB tx/rx/duplex smokes,
 
 ## Reproduce
 
-Build and flash the T30 16U2 image and the T31 2560 sketch per
-`docs/updating-16u2.md` and `host/README.md`, close serial monitors, then
-from the repository root (adjust COM port/metadata for the bench host):
+Build and flash the current neutral-default 16U2 image and the T31 2560
+sketch per `docs/updating-16u2.md` and `host/README.md` (for byte-exact
+reproduction of the historical T30 legacy-identity records, build with
+`make -C firmware clean all USB_PROFILE=msp430prog`; only descriptor string
+bytes differ from the neutral default), close serial monitors, then from the
+repository root (adjust COM port/metadata for the bench host):
 
 ```powershell
 python host/benchmark_bridge.py self-check
@@ -92,7 +108,7 @@ python host/benchmark_bridge.py run --port COM13 --mode all --duration 5 --warmu
   --out-dir docs\hardware\bench-2026-12-24 `
   --label "T30 16U2 + T31 2560 independent full-duplex peer" `
   --board-revision "Arduino Mega 2560 R3 (second-hand)" `
-  --image firmware/build/msp430prog_16u2.hex `
+  --image firmware/build/atmega16u2_bridge.hex `
   --sketch host/bench_2560/bench_2560.ino `
   --device-notes "16U2 stock 4KiB DFU bootloader preserved; 16MHz board resonator" `
   --host-notes "Windows 10 22H2 build 19045; USB 3.0 xHCI; COM13; usbser.sys" `
@@ -103,7 +119,7 @@ python host/benchmark_bridge.py run --port COM13 --mode duplex-independent --siz
   --warmup 0 --timeout 8 --out-dir docs\hardware\bench-2026-12-24 `
   --label "T30 16U2 + T31 2560 independent full-duplex 1 MB stability" `
   --board-revision "Arduino Mega 2560 R3 (second-hand)" `
-  --image firmware/build/msp430prog_16u2.hex `
+  --image firmware/build/atmega16u2_bridge.hex `
   --sketch host/bench_2560/bench_2560.ino `
   --host-notes "Windows 10 22H2 build 19045; USB 3.0 xHCI; COM13; usbser.sys" `
   --usb-notes "usbser.sys; exact 1M host serial" `

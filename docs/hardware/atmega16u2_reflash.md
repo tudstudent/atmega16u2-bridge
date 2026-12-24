@@ -11,12 +11,15 @@ harness `measured_failed` is only the strict decimal 100.0 host target) and
 touch, 5 s timeout, virtual-coding safety). Stock backup/fuses/DFU path was
 recorded (LFUSE `0xFF`/HFUSE `0xD9`/EFUSE `0xF4`/LOCK `0xFF`; EFUSE
 `0xF4` HWBE programmed; ISP reset -> `03EB:2FEF`; power cycle -> app
-`2341:0042`). Remaining partial/open checks E01-E05 are listed in
+`2341:0042`, historical T30 image enumerated as `MSP430Prog USB Bridge`;
+current default strings are neutral `ATmega16U2` / `ATmega16U2 USB Bridge`,
+and `USB_PROFILE=msp430prog` reproduces the legacy image SHA-256
+`6a2f339f…`). Remaining partial/open checks E01-E05 are listed in
 `../../AUDIT_CHECKLIST.md` section 4; bench summary/records are in
 [`bench-2026-12-24/README.md`](bench-2026-12-24/README.md). This page covers
-flashing the custom MSP430Prog USB bridge firmware onto the Mega 2560's
-ATmega16U2, validating it on the bench, and recovering or restoring the
-stock bridge. Companion hardware notes from other workstreams (for example
+flashing the custom standalone ATmega16U2 USB bridge firmware onto the Mega
+2560's ATmega16U2, validating it on the bench, and recovering or restoring
+the stock bridge. Companion hardware notes from other workstreams (for example
 `bsl_protocol.md`) cover target-side wiring and protocols; this page is
 limited to the USB bridge.
 
@@ -89,6 +92,10 @@ $tc = "$env:USERPROFILE\.platformio\packages\toolchain-atmelavr\bin"
 
 # 1. Firmware build + size guard
 make -C firmware TOOLCHAIN_DIR=$tc clean all size
+# Optional build-time USB identity profiles (same sizes; neutral default
+# identity is ATmega16U2 / ATmega16U2 USB Bridge):
+#   make -C firmware TOOLCHAIN_DIR=$tc clean all USB_PROFILE=msp430prog
+#   make -C firmware TOOLCHAIN_DIR=$tc clean all USB_PROFILE=atmegaprog
 
 # Expected (avr-gcc 7.3; default -Os -flto, src/avr_uart.c -O2 -fno-lto;
 # opt-out make LTO=0), record actual values:
@@ -122,7 +129,7 @@ python host/benchmark_bridge.py self-check
 ```
 
 Do not proceed to flashing if any step fails. Record the SHA-256 of
-`firmware/build/msp430prog_16u2.hex` in the bench log. The AVR HAL simulation
+`firmware/build/atmega16u2_bridge.hex` in the bench log. The AVR HAL simulation
 tests check register sequences/state transitions against a bounded
 SFR/FIFO model; they do not claim silicon timing/electrical correctness, and
 bench-only paths (main-loop ordering, USB transceiver, PLL/TXC timing, HWB
@@ -177,7 +184,7 @@ ArduinoISP; use the 16U2 ICSP header, not the 2560 header).
 
 ```powershell
 make -C firmware TOOLCHAIN_DIR=$tc flash-isp
-# runs: avrdude -c usbasp -p atmega16u2 -P usb -b 115200 -D -U flash:w:build/msp430prog_16u2.hex:i
+# runs: avrdude -c usbasp -p atmega16u2 -P usb -b 115200 -D -U flash:w:build/atmega16u2_bridge.hex:i
 ```
 
 - `-D` prevents avrdude's auto chip erase, so bytes at 0x3000-0x3FFF (DFU
@@ -189,7 +196,7 @@ make -C firmware TOOLCHAIN_DIR=$tc flash-isp
 - Verify:
 
 ```powershell
-avrdude -c usbasp -p atmega16u2 -P usb -U flash:v:build/msp430prog_16u2.hex:i
+avrdude -c usbasp -p atmega16u2 -P usb -U flash:v:build/atmega16u2_bridge.hex:i
 ```
 
 - Also verify the bootloader region was not erased: read the last bytes of
@@ -209,12 +216,13 @@ avrdude -c usbasp -p atmega16u2 -P usb -U flash:v:build/msp430prog_16u2.hex:i
 ```powershell
 make -C firmware flash-dfu
 # dfu-programmer atmega16u2 erase
-# dfu-programmer atmega16u2 flash build/msp430prog_16u2.hex
+# dfu-programmer atmega16u2 flash build/atmega16u2_bridge.hex
 # dfu-programmer atmega16u2 reset
 ```
 
 5. Unplug/replug USB. The board must enumerate as `2341:0042` CDC ACM with
-   manufacturer "MSP430Prog", product "MSP430Prog USB Bridge", no serial
+   default manufacturer "ATmega16U2", product "ATmega16U2 USB Bridge" (or the
+   selected `USB_PROFILE=msp430prog` / `atmegaprog` identity), no serial
    string (`iSerialNumber=0`, 3 strings) and a COM/ttyACM port.
 
 If DFU is not present (previous full chip erase), use ICSP and restore the
@@ -224,10 +232,13 @@ combined image from section 9 first if DFU is wanted.
 
 Board powered from USB only, 2560 running any sketch (or held in reset).
 
-- USB identity: VID `0x2341`, PID `0x0042`, bcdDevice `0x0100`, manufacturer
-  "MSP430Prog", product "MSP430Prog USB Bridge", **`iSerialNumber=0` (no
-  serial string)**; 3 string descriptors total (LANGID, manufacturer,
-  product); string index 3 stalls. There is no `"MSP430Prog-0001"` string
+- USB identity: VID `0x2341`, PID `0x0042`, bcdDevice `0x0100`, neutral
+  default manufacturer "ATmega16U2", product "ATmega16U2 USB Bridge"
+  (build-time profiles `USB_PROFILE=msp430prog` -> "MSP430Prog" / "MSP430Prog
+  USB Bridge", `USB_PROFILE=atmegaprog` -> "ATmegaProg" / "ATmegaProg USB
+  Bridge"), **`iSerialNumber=0` (no serial string)**; 3 string descriptors
+  total (LANGID, manufacturer, product); string index 3 stalls. There is no
+  `"MSP430Prog-0001"` legacy fixed serial string
   and no 32-byte serial descriptor; identify boards by physical USB port
   path (OS per-board by-id name is unavailable; C01).
 - Identity/compatibility risk (C07): VID/PID `0x2341:0x0042`, bcdDevice
@@ -240,9 +251,10 @@ Board powered from USB only, 2560 running any sketch (or held in reset).
   to the 2560 as payload. Defaults are unchanged; override VID/PID/bcdDevice
   via `board_profile.h`/build flags if the owner accepts the trade-off.
 - Linux: `lsusb -v -d 2341:0042` (run as root or with usbfs access).
-- Windows: Device Manager shows "MSP430Prog USB Bridge (COMx)" under Ports
-  (usbser.sys), no yellow warning; the existing Arduino Mega 2560 driver
-  binding may carry over because VID/PID are unchanged.
+- Windows: Device Manager shows "ATmega16U2 USB Bridge (COMx)" under Ports
+  (usbser.sys) with the default build (legacy "MSP430Prog USB Bridge" with
+  `USB_PROFILE=msp430prog`), no yellow warning; the existing Arduino Mega 2560
+  driver binding may carry over because VID/PID are unchanged.
 - Descriptor check from `lsusb -v`:
   - device descriptor 18 bytes, config 67 bytes, bDeviceClass 0x02
     (Communications), bMaxPacketSize0 16, iSerialNumber 0;
@@ -459,7 +471,7 @@ and the host OS/browser or driver versions.
 | B4 | Backup stock flash/fuses recorded | files + fuse bytes logged | |
 | B5 | Flash via ICSP with `-D` (or DFU) | verify ok; 0x3000-0x3FFF unchanged | |
 | B6 | Python host tests + self-test | 266 tests OK (206 update16u2 + 60 benchmark); self-test 12/12; benchmark self-check 8/8 (host-only/simulated, not evidence) | |
-| E1 | Enumeration | 2341:0042 CDC ACM, manufacturer "MSP430Prog", product "MSP430Prog USB Bridge", no serial string (`iSerialNumber=0`, 3 strings), COM port | |
+| E1 | Enumeration | 2341:0042 CDC ACM, default manufacturer "ATmega16U2", product "ATmega16U2 USB Bridge" (or selected `USB_PROFILE` identity), no serial string (`iSerialNumber=0`, 3 strings), COM port | |
 | E2 | Descriptor dump | device 18 B, config 67 B, 2 interfaces, 3 strings/no serial; EP 0x81 int 16 / 0x02 bulk 64 / 0x83 bulk 64; CDC funcs | |
 | E3 | Default line coding | 40 42 0F 00 00 00 08 (1,000,000 8N1); non-1M codings virtual metadata only | |
 | P1 | OpenOCD ti_fet at 460800 | connects; 2560 not reset; PD7 stays high | |

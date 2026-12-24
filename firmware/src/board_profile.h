@@ -1,21 +1,25 @@
 /*
- * board_profile.h - board-specific defaults for the MSP430Prog ATmega16U2
+ * board_profile.h - board-specific defaults for the standalone ATmega16U2
  * USB bridge firmware.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Standalone ATmega16U2 bridge firmware, GPL-3.0-or-later.
  *
- * Default profile: Arduino Mega 2560 Rev3 (ATmega16U2 USB bridge).
- * All values are fixed at build time; there is no runtime board selection.
+ * Default profile: Arduino Mega 2560 Rev3 (ATmega16U2 USB bridge) with a
+ * neutral ATmega16U2 USB identity.  All values are fixed at build time;
+ * there is no runtime board selection.
  * Every macro in this header is #ifndef-guarded so it can be overridden:
  *
  *   make EXTRA_CFLAGS="-DMSP430PROG_USB_BCD_DEVICE=0x0101u"
  *   make CPPFLAGS="-D..."
  *   make BOARD_PROFILE=path/to/my_board.h
+ *   make USB_PROFILE=msp430prog      # firmware/profiles/msp430prog.h
+ *   make USB_PROFILE=atmegaprog      # firmware/profiles/atmegaprog.h
  *
- * BOARD_PROFILE is force-included by the firmware Makefile before this file;
- * values it defines take precedence, and any macro it omits falls back to the
- * Mega 2560 defaults below.  fw_config.h includes this header after the
- * build flags are applied, so -D/CPPFLAGS/EXTRA_CFLAGS overrides also win.
+ * BOARD_PROFILE and USB_PROFILE are force-included by the firmware Makefile
+ * before this file; values they define take precedence, and any macro they
+ * omit falls back to the Mega 2560 defaults below.  fw_config.h includes this
+ * header after the build flags are applied, so -D/CPPFLAGS/EXTRA_CFLAGS
+ * overrides also win.
  *
  * Regulator note for alternate 16U2 boards: on a 5 V board (including the
  * Mega 2560) the ATmega16U2 internal 3.3 V USB regulator stays enabled
@@ -95,10 +99,14 @@
 /*
  * USB identity.
  *
- * The defaults intentionally keep the Arduino Mega 2560 identity
+ * The defaults intentionally keep the Arduino Mega 2560 USB IDs
  * (VID 0x2341, PID 0x0042) so the Arduino IDE, avrdude and existing Arduino
  * CDC drivers recognise the board and upload through it (including the stock
- * 115200 8N1 bootloader).  This is a compatibility choice, not a claim of
+ * 115200 8N1 bootloader).  The string identity defaults are neutral
+ * ("ATmega16U2" / "ATmega16U2 USB Bridge") so this standalone bridge does not
+ * identify as MSP430Prog; legacy/project identities are available at build
+ * time via firmware/profiles/ (USB_PROFILE=msp430prog / USB_PROFILE=atmegaprog).
+ * This is a compatibility choice, not a claim of
  * USB-IF certification or Arduino endorsement: 0x2341 is Arduino's assigned
  * vendor ID, so using it on a product shipped as anything other than a
  * Mega 2560 compatible bridge carries trademark/USB-IF and host
@@ -122,7 +130,7 @@
  * kept for CDC ACM host/driver compatibility.  Some hosts (Linux
  * ModemManager, Windows modem enumerators) may probe a 0x01 interface with
  * AT commands; those bytes would be forwarded to the 2560 like ordinary
- * serial data and could disturb an MSP430Prog session.  Switching to
+ * serial data and could disturb an application session.  Switching to
  * protocol 0x00/0x02 would avoid that probing but can change driver
  * matching, so the default is unchanged; T23 should document the trade-off.
  */
@@ -143,15 +151,19 @@
  * USB string identity (C01: there is no serial string, iSerialNumber = 0).
  *
  * String descriptor 0 carries the LANGID; string 1 is the manufacturer
- * ("MSP430Prog") and string 2 the product ("MSP430Prog USB Bridge").
+ * ("ATmega16U2") and string 2 the product ("ATmega16U2 USB Bridge").
  * MSP430PROG_USB_*_DESC holds the complete UTF-16LE descriptor bytes
  * including the two-byte (bLength, bDescriptorType) header, and
  * MSP430PROG_USB_*_CHARS is the number of UTF-16 characters.  The defaults
- * reproduce the historical descriptor bytes exactly.  The character count
- * must match the descriptor byte list (descriptors.c static-asserts the
- * total length, and the static descriptor test verifies the default text);
- * bLength is one byte, so at most 126 characters (254 bytes) are allowed.
- * Override both values together in an alternate board profile header.
+ * are the neutral standalone ATmega16U2 bridge identity (the macro names are
+ * kept for compatibility with existing build overrides).  Project profiles
+ * under firmware/profiles/ (msp430prog.h, atmegaprog.h) override all four
+ * macros at build time via USB_PROFILE=...; there is no runtime selection.
+ * The character count must match the descriptor byte list (descriptors.c
+ * static-asserts the total length, and the static descriptor test verifies
+ * the default and profile text); bLength is one byte, so at most 126
+ * characters (254 bytes) are allowed.  Override both values together in an
+ * alternate board/profile header.
  */
 #ifndef MSP430PROG_USB_LANGID
 #define MSP430PROG_USB_LANGID 0x0409u /* English (United States) */
@@ -162,9 +174,9 @@
 #ifndef MSP430PROG_USB_MANUFACTURER_DESC
 #define MSP430PROG_USB_MANUFACTURER_DESC \
     (uint8_t)(2u + 2u * (MSP430PROG_USB_MANUFACTURER_CHARS)), 0x03u, \
-    0x4Du, 0x00u, 0x53u, 0x00u, 0x50u, 0x00u, 0x34u, 0x00u, \
-    0x33u, 0x00u, 0x30u, 0x00u, 0x50u, 0x00u, 0x72u, 0x00u, \
-    0x6Fu, 0x00u, 0x67u, 0x00u
+    0x41u, 0x00u, 0x54u, 0x00u, 0x6Du, 0x00u, 0x65u, 0x00u, \
+    0x67u, 0x00u, 0x61u, 0x00u, 0x31u, 0x00u, 0x36u, 0x00u, \
+    0x55u, 0x00u, 0x32u, 0x00u
 #endif
 #ifndef MSP430PROG_USB_PRODUCT_CHARS
 #define MSP430PROG_USB_PRODUCT_CHARS 21u
@@ -172,9 +184,9 @@
 #ifndef MSP430PROG_USB_PRODUCT_DESC
 #define MSP430PROG_USB_PRODUCT_DESC \
     (uint8_t)(2u + 2u * (MSP430PROG_USB_PRODUCT_CHARS)), 0x03u, \
-    0x4Du, 0x00u, 0x53u, 0x00u, 0x50u, 0x00u, 0x34u, 0x00u, \
-    0x33u, 0x00u, 0x30u, 0x00u, 0x50u, 0x00u, 0x72u, 0x00u, \
-    0x6Fu, 0x00u, 0x67u, 0x00u, 0x20u, 0x00u, 0x55u, 0x00u, \
+    0x41u, 0x00u, 0x54u, 0x00u, 0x6Du, 0x00u, 0x65u, 0x00u, \
+    0x67u, 0x00u, 0x61u, 0x00u, 0x31u, 0x00u, 0x36u, 0x00u, \
+    0x55u, 0x00u, 0x32u, 0x00u, 0x20u, 0x00u, 0x55u, 0x00u, \
     0x53u, 0x00u, 0x42u, 0x00u, 0x20u, 0x00u, 0x42u, 0x00u, \
     0x72u, 0x00u, 0x69u, 0x00u, 0x64u, 0x00u, 0x67u, 0x00u, \
     0x65u, 0x00u

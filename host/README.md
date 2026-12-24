@@ -413,7 +413,7 @@ python host/benchmark_bridge.py run --port COM7 --mode all `
   --out-dir bench-results `
   --label "1M full-duplex bench" `
   --board-revision "Mega 2560 R3" `
-  --image firmware/build/msp430prog_16u2.hex `
+  --image firmware/build/atmega16u2_bridge.hex `
   --sketch host/bench_2560/bench_2560.ino `
   --device-notes "resonator marking, board revision, wiring" `
   --host-notes "CPU, power plan, USB topology, background load" `
@@ -553,8 +553,10 @@ and source, plus 2026-12-24 bench evidence):
   EFUSE `0xF4` (HWBE programmed), LOCK `0xFF`; stock flash/EEPROM backed up under
   `backups\16u2-backup-20261224-143702\` (gitignored; flash SHA-256
   `1850cf5e…`); stock 4 KiB DFU bootloader preserved (`0x3000-0x3FFF`,
-  SHA-256 `e441d3c0…`); custom T30 image flashed/readback-verified and
-  enumerated as `2341:0042` "MSP430Prog USB Bridge" (no serial string) on
+  SHA-256 `e441d3c0…`); historical pre-rebrand T30 image flashed/readback-
+  verified and enumerated as `2341:0042` "MSP430Prog USB Bridge" (no serial
+  string; current default strings are neutral "ATmega16U2" / "ATmega16U2 USB
+  Bridge" and `USB_PROFILE=msp430prog` rebuilds the legacy image) on
   COM13/Windows 10 22H2 build 19045 `usbser.sys`; ISP reset -> `03eb:2fef`, power cycle ->
   app. Firmware E06 benchmark (500k one-way/full-duplex and 1M independent
   full-duplex verified zero counters; latency mean 0.973 ms) and E07

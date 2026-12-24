@@ -1,6 +1,6 @@
-# MSP430Prog ATmega16U2 USB bridge firmware
+# Standalone ATmega16U2 USB bridge firmware
 #
-#   make            build build/msp430prog_16u2.elf and .hex
+#   make            build build/atmega16u2_bridge.elf and .hex
 #   make size       print flash/RAM usage and enforce the Mega 2560 budget
 #   make clean      remove build/
 #   make flash-isp  program through the 16U2 6-pin ICSP header (avrdude)
@@ -25,10 +25,17 @@
 #   make EXTRA_CFLAGS="-DMSP430PROG_USB_BCD_DEVICE=0x0101u"
 #   make CPPFLAGS="-DMSP430PROG_USB_VID=0x1209u -DMSP430PROG_USB_PID=0x4301u"
 #   make BOARD_PROFILE=path/to/my_board.h
-# BOARD_PROFILE is force-included before src/board_profile.h; its
-# #ifndef-guarded definitions take precedence and missing macros fall back to
-# the Mega 2560 defaults.  Run "make clean" when changing these flags so all
-# objects rebuild.  The default board profile is unchanged.
+#   make clean && make USB_PROFILE=msp430prog   # legacy MSP430Prog identity
+#   make clean && make USB_PROFILE=atmegaprog   # ATmegaProg identity
+# BOARD_PROFILE and USB_PROFILE (profiles/$(USB_PROFILE).h) are force-included
+# before src/board_profile.h; their #ifndef-guarded definitions take precedence
+# and missing macros fall back to the Mega 2560 defaults / neutral ATmega16U2
+# USB identity.  If both are given, BOARD_PROFILE is included first and wins
+# for any macro it defines.  A missing profile file fails immediately with an
+# error.  The profile headers are build dependencies, and switching profiles
+# requires "make clean" (as with any flag change) so all objects rebuild with
+# the selected identity.  The default board profile and neutral USB identity
+# are unchanged without overrides.
 #
 # Code-size tuning (T17/B07):
 #   LTO=1 (default) compiles and links with -flto across translation units.
@@ -43,12 +50,21 @@
 MCU ?= atmega16u2
 F_CPU ?= 16000000UL
 BOARD_PROFILE ?=
+USB_PROFILE ?=
 EXTRA_CFLAGS ?=
 CPPFLAGS ?=
 LTO ?= 1
 BUILD := build
 OBJ := $(BUILD)/obj
-TARGET := $(BUILD)/msp430prog_16u2
+PROFILES_DIR := profiles
+TARGET := $(BUILD)/atmega16u2_bridge
+
+USB_PROFILE_FILE := $(PROFILES_DIR)/$(USB_PROFILE).h
+ifneq ($(strip $(USB_PROFILE)),)
+  ifeq ($(wildcard $(USB_PROFILE_FILE)),)
+    $(error USB profile file not found: $(USB_PROFILE_FILE) (for USB_PROFILE=$(USB_PROFILE)); available profiles: $(basename $(notdir $(wildcard $(PROFILES_DIR)/*.h))))
+  endif
+endif
 
 ifneq ($(TOOLCHAIN_DIR),)
   AVR_GCC := $(TOOLCHAIN_DIR)/avr-gcc
@@ -86,10 +102,15 @@ endif
 CFLAGS := -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os $(LTO_CFLAGS) -std=c11 \
           -Wall -Wextra -Werror \
           -ffunction-sections -fdata-sections -fno-strict-aliasing -Isrc
-# Optional alternate/override board profile force-included before the source
-# include of board_profile.h; every profile macro is #ifndef-guarded.
+# Optional alternate/override board profile and USB identity profile
+# force-included before the source include of board_profile.h; every profile
+# macro is #ifndef-guarded.  BOARD_PROFILE is included first so it wins over
+# USB_PROFILE for any macro it defines; -D/CPPFLAGS/EXTRA_CFLAGS win over both.
 BOARD_PROFILE_FLAGS := $(if $(strip $(BOARD_PROFILE)),-include $(BOARD_PROFILE))
-ALL_CFLAGS := $(CPPFLAGS) $(BOARD_PROFILE_FLAGS) $(CFLAGS) $(EXTRA_CFLAGS)
+USB_PROFILE_FLAGS := $(if $(strip $(USB_PROFILE)),-include $(USB_PROFILE_FILE))
+PROFILE_DEPS := $(if $(strip $(BOARD_PROFILE)),$(BOARD_PROFILE)) \
+                $(if $(strip $(USB_PROFILE)),$(USB_PROFILE_FILE))
+ALL_CFLAGS := $(CPPFLAGS) $(BOARD_PROFILE_FLAGS) $(USB_PROFILE_FLAGS) $(CFLAGS) $(EXTRA_CFLAGS)
 # Keep the RX ISR assembly unit non-LTO (assembly symbol references) and
 # target the TX ISR hot path with -O2; appended after ALL_CFLAGS so it
 # overrides the global -Os/-flto for this object only.
@@ -113,14 +134,14 @@ HDRS := $(wildcard src/*.h)
 # Build the image and enforce the flash/RAM budget by default.
 all: $(TARGET).hex size
 
-$(OBJ)/%.o: src/%.c $(HDRS) $(if $(strip $(BOARD_PROFILE)),$(BOARD_PROFILE))
+$(OBJ)/%.o: src/%.c $(HDRS) $(PROFILE_DEPS)
 	@$(MKDIR_OBJ)
 	$(AVR_GCC) $(ALL_CFLAGS) -c $< -o $@
 
 # avr_uart.c contains the naked RX ISR inline asm that references
 # s_rx_ring/s_rx_storage by symbol name; keep it out of LTO and give the
 # UART driver its targeted -O2 tuning.
-$(OBJ)/avr_uart.o: src/avr_uart.c $(HDRS) $(if $(strip $(BOARD_PROFILE)),$(BOARD_PROFILE))
+$(OBJ)/avr_uart.o: src/avr_uart.c $(HDRS) $(PROFILE_DEPS)
 	@$(MKDIR_OBJ)
 	$(AVR_GCC) $(ALL_CFLAGS) $(AVR_UART_CFLAGS) -c $< -o $@
 

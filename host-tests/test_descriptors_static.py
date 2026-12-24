@@ -20,6 +20,13 @@ DESCRIPTORS_C = os.path.join(SRC, "descriptors.c")
 BOARD_PROFILE_H = os.path.join(SRC, "board_profile.h")
 FW_CONFIG_H = os.path.join(SRC, "fw_config.h")
 DESCRIPTORS_H = os.path.join(SRC, "descriptors.h")
+PROFILES_DIR = os.path.join(HERE, "..", "firmware", "profiles")
+DEFAULT_MANUFACTURER = "ATmega16U2"
+DEFAULT_PRODUCT = "ATmega16U2 USB Bridge"
+PROFILE_IDENTITIES = (
+    ("msp430prog", "MSP430Prog", "MSP430Prog USB Bridge"),
+    ("atmegaprog", "ATmegaProg", "ATmegaProg USB Bridge"),
+)
 
 
 class Fail(Exception):
@@ -253,6 +260,39 @@ def check_string(s, expected, langid=0x0409):
         raise Fail("string text %r != %r" % ("".join(chars), expected))
 
 
+def parse_profile_strings(path, macros):
+    """Return (chars, descs) for a firmware profiles/<name>.h identity header.
+
+    Verifies each identity macro is #ifndef-guarded (so the profile is safe to
+    force-include before board_profile.h) and that the UTF-16LE descriptor
+    byte lists match the declared character counts and expected text.
+    """
+    if not os.path.isfile(path):
+        raise Fail("missing USB identity profile %s" % path)
+    raw = open(path, encoding="utf-8").read()
+    joined = strip_comments(re.sub(r"\\\r?\n", " ", raw))
+    names = (
+        "MSP430PROG_USB_MANUFACTURER_CHARS",
+        "MSP430PROG_USB_MANUFACTURER_DESC",
+        "MSP430PROG_USB_PRODUCT_CHARS",
+        "MSP430PROG_USB_PRODUCT_DESC",
+    )
+    for name in names:
+        if not re.search(r"^[ \t]*#ifndef[ \t]+" + re.escape(name) +
+                         r"[ \t]*$", joined, re.M):
+            raise Fail("%s: macro %s is not #ifndef-guarded"
+                       % (os.path.basename(path), name))
+    chars = read_defines(path, names[:1] + names[2:3])
+    bodies = read_macro_bodies(path, (names[1], names[3]))
+    token_macros = dict(macros)
+    token_macros.update(chars)
+    descs = {}
+    for key, name in (("manufacturer", names[1]), ("product", names[3])):
+        tokens = [t.strip() for t in bodies[name].split(",") if t.strip()]
+        descs[key] = [eval_token(tok, token_macros) for tok in tokens]
+    return chars, descs
+
+
 def main():
     try:
         fw = read_defines([BOARD_PROFILE_H, FW_CONFIG_H, DESCRIPTORS_H], [
@@ -302,14 +342,42 @@ def main():
         endpoints = check_config(arrays["desc_config"],
                                  fw["MSP430PROG_USB_INTERFACE_PROTOCOL"])
         check_string(arrays["desc_string_0"], None, fw["MSP430PROG_USB_LANGID"])
-        check_string(arrays["desc_string_1"], "MSP430Prog")
-        check_string(arrays["desc_string_2"], "MSP430Prog USB Bridge")
+        check_string(arrays["desc_string_1"], DEFAULT_MANUFACTURER)
+        check_string(arrays["desc_string_2"], DEFAULT_PRODUCT)
         if len(arrays["desc_string_1"]) != (
                 2 + 2 * fw["MSP430PROG_USB_MANUFACTURER_CHARS"]):
             raise Fail("manufacturer string bytes do not match character count")
         if len(arrays["desc_string_2"]) != (
                 2 + 2 * fw["MSP430PROG_USB_PRODUCT_CHARS"]):
             raise Fail("product string bytes do not match character count")
+        if fw["MSP430PROG_USB_MANUFACTURER_CHARS"] != 10 or \
+                fw["MSP430PROG_USB_PRODUCT_CHARS"] != 21:
+            raise Fail("default string character counts changed from 10/21")
+        # Build-time USB identity profiles: same 10/21 char descriptor sizes
+        # as the neutral default, with consistent UTF-16LE bytes.
+        for profile_name, mfr, product in PROFILE_IDENTITIES:
+            pchars, pdescs = parse_profile_strings(
+                os.path.join(PROFILES_DIR, profile_name + ".h"), macros)
+            if pchars["MSP430PROG_USB_MANUFACTURER_CHARS"] != len(mfr):
+                raise Fail("%s profile manufacturer character count != %d"
+                           % (profile_name, len(mfr)))
+            if pchars["MSP430PROG_USB_PRODUCT_CHARS"] != len(product):
+                raise Fail("%s profile product character count != %d"
+                           % (profile_name, len(product)))
+            if len(pdescs["manufacturer"]) != 22 or \
+                    len(pdescs["product"]) != 44:
+                raise Fail("%s profile descriptor sizes are not 22/44 bytes"
+                           % profile_name)
+            check_string(pdescs["manufacturer"], mfr)
+            check_string(pdescs["product"], product)
+            if len(pdescs["manufacturer"]) != (
+                    2 + 2 * pchars["MSP430PROG_USB_MANUFACTURER_CHARS"]):
+                raise Fail("%s profile manufacturer bytes != character count"
+                           % profile_name)
+            if len(pdescs["product"]) != (
+                    2 + 2 * pchars["MSP430PROG_USB_PRODUCT_CHARS"]):
+                raise Fail("%s profile product bytes != character count"
+                           % profile_name)
         for bank_name in ("USB_CDC_EP0_BANKS", "USB_CDC_NOTIFY_BANKS",
                           "USB_CDC_BULK_OUT_BANKS", "USB_CDC_BULK_IN_BANKS"):
             if fw[bank_name] not in (1, 2):

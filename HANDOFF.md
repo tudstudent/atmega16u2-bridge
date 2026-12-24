@@ -26,9 +26,13 @@ scope and is not a selectable option** (structural reasons in
 - Locked fixed 1 Mbaud 8N1 full-duplex link; 2 Mbaud claims/options removed
   or marked out of scope. Bootloader pass-through remains a separate legacy
   compatibility path with its own baud whitelist.
-- Descriptor identity: `iSerialNumber=0`, no serial string; VID/PID
-  `0x2341:0x0042`, bcdDevice `0x0100` and interface protocol `0x01` kept as
-  documented compatibility defaults (risk documented; overridable via
+- Descriptor identity: `iSerialNumber=0`, no serial string; neutral default
+  manufacturer/product strings `ATmega16U2` / `ATmega16U2 USB Bridge`;
+  build-time identity profiles `USB_PROFILE=msp430prog` (legacy `MSP430Prog` /
+  `MSP430Prog USB Bridge`) and `USB_PROFILE=atmegaprog` (`ATmegaProg` /
+  `ATmegaProg USB Bridge`), no runtime selection; VID/PID `0x2341:0x0042`,
+  bcdDevice `0x0100` and interface protocol `0x01` kept as documented
+  compatibility defaults (risk documented; overridable via
   `board_profile.h`/build flags).
 - USB suspend: accepted non-compliant behavior for this bus-powered bridge
   (T22/A19/E08 decision; `docs/suspend_and_hwb_policy.md`). No suspend
@@ -65,7 +69,10 @@ scope and is not a selectable option** (structural reasons in
   `e441d3c0dd295997e75dc11bafdad061bc22281a143aa086fb6df6a587b6aa06`);
   custom application images were flashed and readback-verified repeatedly.
   ISP reset -> DFU `03EB:2FEF`; power cycle -> custom app `2341:0042`
-  (`MSP430Prog USB Bridge`). HWB/PD7 is an input sampled at the reset rising
+  (historical T30 image enumerated as `MSP430Prog USB Bridge`; current default
+  strings are neutral `ATmega16U2` / `ATmega16U2 USB Bridge`, and
+  `USB_PROFILE=msp430prog` rebuilds the legacy image byte-for-byte, SHA-256
+  `6a2f339f…`). HWB/PD7 is an input sampled at the reset rising
   edge; Port D is tri-stated during reset and RN3D pulls PD7 low, so firmware
   cannot hold HWB high through a reset. PD7 also drives C7/RESET-EN to the
   2560 RESET after reset.
@@ -80,9 +87,11 @@ scope and is not a selectable option** (structural reasons in
 | WS1 | Import prototype; refactor to board-profile defaults and fixed 1 Mbaud contract; P0 correctness/protocol/perf fixes | done through accepted Stage 1-5 slices T01-T29 + hardware-found T26-T31 (`DEEPSEEK_DISPATCH_PLAN.md`, `AUDIT_CHECKLIST.md`) |
 | WS2 | Build + flash/update tooling (avrdude/AVRISP mkII, DFU, manifest, recovery) | done (`c3c1aad`, merged `5ed74e7`); **266 Python tests** total (206 updater/host tool tests + 60 benchmark-harness tests); `update16u2.py self-test` 12/12; `benchmark_bridge.py self-check` 8/8; backed up/flashed/readback-verified on the bench 2026-12-24 |
 | WS3 | Benchmarks + decision notes (rings, endpoints/DPRAM, flow control, suspend/HWB) | harness/sketch/decision notes done (T18-T22); **hardware benchmark validated (E06 closed)**: T30 16U2 + T31 independent-full-duplex 2560 peer, final records in `docs/hardware/bench-2026-12-24/` (summary `README.md`); ECHO B15 clock-drift limitation documented |
-| WS4 | Docs sweep (T23), hardware validation (T24/T30/T31), final docs sync (T32) and final comprehensive audit (T33) | T23 accepted; T30/T31 hardware fixes accepted (A-D OK); E06/E07 closed; T32 final docs/status/bench-log sync delivered; T33 final comprehensive A-D re-audit **ACCEPTED (A-D OK)** on canonical tracked diff `398203baa460e70d56cdadc34bf2a77978ca4586` (post-audit status closeout) |
+| WS4 | Docs sweep (T23), hardware validation (T24/T30/T31), final docs sync (T32), final comprehensive audit (T33) and USB identity rebrand (T34) | T23 accepted; T30/T31 hardware fixes accepted (A-D OK); E06/E07 closed; T32 final docs/status/bench-log sync delivered; T33 final comprehensive A-D re-audit **ACCEPTED (A-D OK)** on canonical tracked diff `398203baa460e70d56cdadc34bf2a77978ca4586` (post-audit status closeout); T34 neutral default `ATmega16U2` identity + `USB_PROFILE` profiles + `atmega16u2_bridge` artifact **ACCEPTED (A-D OK; tracked diff `08c2f17d…`), flashed/readback-verified and enumerated on Windows as `ATmega16U2 USB Bridge`, post-rebrand 500k independent full-duplex smoke verified zero counters (`benchmark-20261224-222956.json`)** (default/profile builds 7642/393, legacy profile image SHA-256 `6a2f339f…` matches T30) |
 
-Current verified baseline (T30 16U2 + T31 2560 peer): default firmware build
+Current verified baseline (T30 16U2 + T31 2560 peer; T34 rebrand keeps the
+same sizes and changes only descriptor string bytes/default identity):
+default firmware build (`firmware/build/atmega16u2_bridge.hex`)
 flash **7642/12288 B** application limit (16384 total; `.text` ends 0x1DDA),
 static RAM **393/400 B** guard limit (512 total; 7 B under guard; 119 B raw
 stack headroom); LTO=0 8170/393, non-default `IN_FLUSH_MS=2` 7816/393;
@@ -105,11 +114,17 @@ clean.
 
 ## Next steps
 
-1. **Closeout complete:** T33 final comprehensive DeepSeek A-D re-audit
-   accepted (A-D `OK`) on the integrated final candidate; the repository is
-   standalone and ready for owner publication (gitignored build/backup
-   artefacts excluded from version control). Post-audit edits are limited
-   to status/closeout documentation lines.
+1. **T34 accepted and hardware-verified:** neutral default USB identity
+   (`ATmega16U2` / `ATmega16U2 USB Bridge`), build-time
+   `USB_PROFILE=msp430prog` / `USB_PROFILE=atmegaprog` profiles, and artifact
+   rename to `firmware/build/atmega16u2_bridge.hex` passed A-D audit `OK`
+   (tracked diff `08c2f17d…`), flashed/readback-verified (hex SHA `7248f3aa…`),
+   enumerated on Windows COM13 as `ATmega16U2 USB Bridge`, and smoke-tested
+   (500k independent full-duplex verified zero counters,
+   `benchmark-20261224-222956.json`). T33 final comprehensive DeepSeek A-D
+   re-audit was accepted (A-D `OK`) on the previous candidate; the repository
+   is standalone (gitignored build/backup artefacts excluded from version
+   control) and ready for commit/push of the branding update.
 2. Optional residual bench checks only if a future bench session is
    available (honestly not required for the validated 1 Mbaud contract):
    E01 physical marking record, E02 scope-level register stress, E03

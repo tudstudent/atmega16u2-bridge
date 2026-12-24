@@ -36,10 +36,10 @@ keeping Arduino-compatible USB identity and bootloader-upload compatibility.
 | Host CDC line coding | Selects the physical UART1 rate | **Virtual metadata**: default reports 1,000,000 8N1; other values (e.g. 460800, 2 Mbaud) are accepted/validated as metadata and never change the probe-link rate |
 | Bootloader uploads (Arduino IDE / avrdude) | 2560 reset via DTR through the 16U2 | Same practical workflow: separate **bootloader pass-through** mode with a baud whitelist (9600-250000), 1200-baud touch, DTR reset-pulse handling and 5 s idle timeout; verified with avrdude `-c wiring` uploads |
 | 2 Mbaud | Not a supported target here | Explicitly **out of scope and rejected** at compile time (16 MHz CPU/USB/SRAM cannot sustain full-duplex 2 Mbaud) |
-| USB identity | Arduino VID/PID and stock strings | Arduino-compatible VID/PID `0x2341:0x0042` and CDC protocol `0x01` kept for driver compatibility; manufacturer/product strings changed to `MSP430Prog` / `MSP430Prog USB Bridge`, `iSerialNumber=0` (no fixed serial string) |
+| USB identity | Arduino VID/PID and stock strings | Arduino-compatible VID/PID `0x2341:0x0042` and CDC protocol `0x01` kept for driver compatibility; neutral default manufacturer/product strings `ATmega16U2` / `ATmega16U2 USB Bridge`, `iSerialNumber=0` (no fixed serial string). Build-time string profiles select `MSP430Prog` / `MSP430Prog USB Bridge` (`USB_PROFILE=msp430prog`) or `ATmegaProg` / `ATmegaProg USB Bridge` (`USB_PROFILE=atmegaprog`); no runtime selection |
 | Performance design | Compatibility-focused polling/forwarding | Purpose-built for sustained line rate: naked RX/TX UART ISRs (58/62 cycles/byte), adaptive partial-packet flush and deferred ZLP, 8-byte unrolled AVR bulk copies (4.625 cycles/byte), fast main-loop timing/kick/ring paths; measured ~99.8 kB/s host-side and ~99.98-100.14 kB/s device-side per direction with zero loss and ~0.97 ms mean latency (see `docs/hardware/bench-2026-12-24/`) |
 | CDC protocol/robustness | Stock Arduino behaviour | Configured-state request gating, uniform `min(reply, wLength)` reads, halt/clear-feature handling, full flush/reset on configuration/line changes, RX-overflow recovery that preserves PC->2560 TX data/backpressure, SERIAL_STATE notifications (initial DCD\|DSR, framing/parity/overrun) |
-| Board support | Fixed Arduino boards | Build-time `board_profile.h` defaults for Mega 2560 R3 with `#ifndef` overrides for pins, links, identity and endpoints; **no runtime** board or baud selection |
+| Board support | Fixed Arduino boards | Build-time `board_profile.h` defaults for Mega 2560 R3 with `#ifndef` overrides for pins, links, identity and endpoints, plus `USB_PROFILE=` identity profiles under `firmware/profiles/`; **no runtime** board or baud selection |
 | Bootloader/fuses/recovery | Stock 4 KiB DFU bootloader | **Stock 4 KiB DFU bootloader preserved byte-for-byte** at `0x3000-0x3FFF`; fuses unchanged; application area replaced via ICSP/JTAG or DFU; stock DFU still runs after ISP reset until power cycle |
 | Hardware validation | Stock reference | Validated on a physical Mega 2560 R3: TX/RX 500 kB one-way and independent full-duplex 500 kB / 1 MB each way verified with zero counters; bootloader pass-through (115200 uploads, 57600/250000 echo, 1200-baud touch, 5 s timeout, virtual coding safety) verified; remaining optional bench checks documented honestly |
 
@@ -101,8 +101,9 @@ firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
 4. **Reusable board profiles at build time:** `board_profile.h` defaults to
    the Mega 2560 Rev3 and every profile macro is `#ifndef`-guarded so other
    16U2 designs can override pins, link constants, identity, endpoints and
-   strings via `EXTRA_CFLAGS`, `CPPFLAGS` or `BOARD_PROFILE=`. There is no
-   runtime board or link-rate selection.
+   strings via `EXTRA_CFLAGS`, `CPPFLAGS`, `BOARD_PROFILE=` or
+   `USB_PROFILE=` (`firmware/profiles/`). There is no runtime board, identity
+   or link-rate selection.
 5. **Performance within the hardware limits:** interrupt-driven RX and TX
    UART, optimized bulk-endpoint copies, adaptive partial-packet flush and
    deferred ZLP, correct CDC short-packet/ZLP handling, careful 512 B SRAM
@@ -126,7 +127,13 @@ firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
   final documentation/status/bench-log sync; T33 final comprehensive A-D
   re-audit **ACCEPTED (A-D OK)** on canonical tracked diff
   `398203baa460e70d56cdadc34bf2a77978ca4586` (this status line is the
-  post-audit closeout sync).
+  post-audit closeout sync). T34 rebranded the default USB string identity to
+  neutral `ATmega16U2` / `ATmega16U2 USB Bridge`, added build-time
+  `USB_PROFILE=msp430prog` / `USB_PROFILE=atmegaprog` profiles, and renamed
+  the build artifact to `firmware/build/atmega16u2_bridge.hex`; T34 is
+  **ACCEPTED (A-D OK)**, flashed/readback-verified, enumerated on Windows as
+  `ATmega16U2 USB Bridge` (COM13), and smoke-tested (500,000 B independent
+  full-duplex verified, zero counters, `benchmark-20261224-222956.json`).
 - `firmware/` builds for ATmega16U2 with avr-gcc 7.3. Default build flags are
   `-Os -flto`, except `src/avr_uart.c` which is built with `-O2 -fno-lto`
   (naked RX/TX ISR symbols and the TX ISR hot path); `make LTO=0` disables
@@ -148,17 +155,33 @@ firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
   `host/update16u2.py self-test` 12/12; `host/benchmark_bridge.py
   self-check` 8/8 (host-only simulation, not hardware evidence).
 - Current descriptor/protocol identity: `iSerialNumber = 0` and no serial
-  string (3 strings: LANGID, "MSP430Prog", "MSP430Prog USB Bridge"); VID/PID
+  string (3 strings: LANGID and the neutral default manufacturer/product
+  strings "ATmega16U2" / "ATmega16U2 USB Bridge"); build-time profiles select
+  the legacy `MSP430Prog` / `MSP430Prog USB Bridge` strings with
+  `USB_PROFILE=msp430prog`, or `ATmegaProg` / `ATmegaProg USB Bridge` with
+  `USB_PROFILE=atmegaprog` (run `make clean` when switching profiles). VID/PID
   `0x2341:0x0042`, bcdDevice `0x0100`, interface protocol `0x01` are intentional
   Arduino-compatibility defaults with documented trademark/host-probing risk
-  (see `BRIDGE_FIRMWARE.md` section 4). Protocol behaviour includes
+  (see `BRIDGE_FIRMWARE.md` section 4). The historical 2026-12-24 T30 bench
+  image and raw bench records predate this rebrand and used the legacy
+  MSP430Prog strings and `msp430prog_16u2.hex` artifact path; only descriptor
+  string bytes changed, and `USB_PROFILE=msp430prog` rebuilds that legacy image
+  with the same SHA-256 (`6a2f339f…`). Protocol behaviour includes
   configured-state request gating, uniform `min(reply, wLength)` reads,
   initial DCD|DSR `SERIAL_STATE` notification on configuration, virtual
   1.5-stop acceptance, reserved-bit rejection and full reset of bridge state
   on `SET_CONFIGURATION`.
 - **Hardware validation completed 2026-12-24** on an Arduino Mega 2560 R3
   (second-hand) with Windows 10 22H2 build 19045, USB 3.0 xHCI, COM13,
-  `usbser.sys`:
+  `usbser.sys` (initial runs used the pre-rebrand T30 image whose descriptor
+  strings were legacy MSP430Prog; the current neutral default differs only in
+  descriptor string bytes and builds to the same 7642/393 size):
+  - **T34 neutral identity** (`ATmega16U2` / `ATmega16U2 USB Bridge`; hex SHA
+    `7248f3aa…`, same 7642/393 code and string-only binary delta vs T30)
+    flashed + independently readback verified; Windows reports
+    `BusReportedDeviceDesc = ATmega16U2 USB Bridge` on VID `2341:0042` COM13;
+    post-rebrand 500,000 B independent full-duplex verified zero counters
+    (`benchmark-20261224-222956.json`).
   - T30 16U2 firmware (7642/393) flashed + independently readback verified;
     stock 4 KiB DFU bootloader preserved (`0x3000-0x3FFF`, boot SHA-256
     `e441d3c0dd295997e75dc11bafdad061bc22281a143aa086fb6df6a587b6aa06`);
@@ -210,10 +233,11 @@ firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
     other whitelisted bauds (9600/19200/38400/230400) share the tested path.
   - **DFU/recovery baseline:** EFUSE `0xF4` (HWBE programmed) read; ISP
     reset -> stock DFU `03EB:2FEF`; power cycle -> custom application
-    `2341:0042` `MSP430Prog USB Bridge`; custom app flashed/readback verified
-    repeatedly. `dfu-programmer` is not installed on the bench host, so the
-    DFU-flash tool path itself was not exercised; stock restore from backup
-    was not recorded.
+    `2341:0042` (historical T30 image enumerated as `MSP430Prog USB Bridge`;
+    current default enumerates as `ATmega16U2` / `ATmega16U2 USB Bridge`);
+    custom app flashed/readback verified repeatedly. `dfu-programmer` is not
+    installed on the bench host, so the DFU-flash tool path itself was not
+    exercised; stock restore from backup was not recorded.
   - **Remaining partial/open hardware items (honest):** E01 physical
     board-revision/resonator marking not recorded; E02 scope-level P0
     register stress (SET_ADDRESS abort, halt queue, bus-reset race) not run;
@@ -286,7 +310,8 @@ firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
 
 ```
 firmware/        ATmega16U2 USB CDC <-> USART1 bridge source, Makefile, size guard
-                 (board_profile.h defaults, fw_config.h checks)
+                 (board_profile.h defaults, fw_config.h checks, profiles/
+                 build-time USB identity profiles; output build/atmega16u2_bridge.hex)
 host-tests/      native tests for portable logic (test_usb_cdc.c), bounded AVR
                  HAL simulation tests (test_avr_hal.c + avr_sim.c/stubs) and
                  static descriptor check (test_descriptors_static.py)

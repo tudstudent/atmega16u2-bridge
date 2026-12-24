@@ -1,7 +1,7 @@
 /*
- * descriptors.c - USB descriptors for the MSP430Prog ATmega16U2 bridge.
+ * descriptors.c - USB descriptors for the standalone ATmega16U2 bridge.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Standalone ATmega16U2 bridge firmware, GPL-3.0-or-later.
  *
  * Original descriptor set written for this project; no third-party table was
  * copied.  USB 2.0 full-speed CDC ACM device:
@@ -25,7 +25,7 @@
  *     ACM driver compatibility (MSP430PROG_USB_INTERFACE_PROTOCOL in
  *     board_profile.h).  Host modem services may send AT probes, which would
  *     be forwarded to the 2560 UART like normal payload and could disturb an
- *     MSP430Prog session.  Not changed here because driver matching may
+ *     application session.  Not changed here because driver matching may
  *     depend on it; T23 documents the trade-off.
  *
  * Serial number (C01): iSerialNumber = 0 and string index 3 is absent.  The
@@ -39,10 +39,12 @@
  * USB port path (or per-port udev rule) instead.
  *
  * VID/PID/bcdDevice and string identity come from board_profile.h (included
- * through fw_config.h).  String descriptors are LANGID (0), manufacturer
- * "MSP430Prog" (1) and product "MSP430Prog USB Bridge" (2); an alternate
- * board profile overrides the UTF-16LE byte lists and character counts
- * together (bLength = 2 + 2 * characters).
+ * through fw_config.h).  Neutral default string descriptors are LANGID (0),
+ * manufacturer "ATmega16U2" (1) and product "ATmega16U2 USB Bridge" (2);
+ * build-time USB profiles (firmware/profiles/, e.g. USB_PROFILE=msp430prog
+ * or USB_PROFILE=atmegaprog) or an alternate board profile override the
+ * UTF-16LE byte lists and character counts together
+ * (bLength = 2 + 2 * characters).
  */
 #include "descriptors.h"
 #include "fw_config.h"
@@ -132,12 +134,12 @@ static const uint8_t PROGMEM desc_string_0[] = {
     (uint8_t)(USB_DESC_LANGID >> 8)
 };
 
-/* Default "MSP430Prog" (10 characters, 22 bytes), from board_profile.h. */
+/* Default "ATmega16U2" (10 characters, 22 bytes), from board_profile.h. */
 static const uint8_t PROGMEM desc_string_1[] = {
     MSP430PROG_USB_MANUFACTURER_DESC
 };
 
-/* Default "MSP430Prog USB Bridge" (21 characters, 44 bytes). */
+/* Default "ATmega16U2 USB Bridge" (21 characters, 44 bytes). */
 static const uint8_t PROGMEM desc_string_2[] = {
     MSP430PROG_USB_PRODUCT_DESC
 };

@@ -1,7 +1,8 @@
 /*
- * descriptors.h - USB device, configuration and string descriptors.
+ * descriptors.h - USB device, configuration and string descriptors for the
+ * standalone ATmega16U2 bridge.
  *
- * Part of MSP430Prog, GPL-3.0-or-later.
+ * Standalone ATmega16U2 bridge firmware, GPL-3.0-or-later.
  */
 #ifndef MSP430PROG_DESCRIPTORS_H
 #define MSP430PROG_DESCRIPTORS_H

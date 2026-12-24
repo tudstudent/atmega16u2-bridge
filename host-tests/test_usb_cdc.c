@@ -209,7 +209,7 @@ static void test_descriptors(void)
      * no serial string (C01: iSerialNumber = 0). */
     {
         static const char *const names[3] = {
-            "", "MSP430Prog", "MSP430Prog USB Bridge"
+            "", "ATmega16U2", "ATmega16U2 USB Bridge"
         };
         uint8_t idx;
 

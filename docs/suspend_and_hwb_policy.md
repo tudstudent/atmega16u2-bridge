@@ -139,7 +139,10 @@ No hardware was used for T22. Bench results recorded on 2026-12-24
    `1850cf5e…`); stock 4 KiB DFU bootloader preserved at `0x3000-0x3FFF`
    (SHA-256 `e441d3c0…`); no fuse writes.
 2. **Power-on (POR):** bench power cycle -> custom application `2341:0042`
-   "MSP430Prog USB Bridge" observed.
+   observed; the historical pre-rebrand T30 image enumerated as "MSP430Prog
+   USB Bridge" (current default strings are neutral "ATmega16U2" /
+   "ATmega16U2 USB Bridge"; `USB_PROFILE=msp430prog` rebuilds the legacy
+   identity image with the same SHA-256 `6a2f339f…`).
 3. **External/ISP reset:** bench ISP reset -> stock DFU `03EB:2FEF` observed;
    recovery/flash path works (custom app flashed/readback-verified).
    `dfu-programmer`/FLIP flashing was not exercised (`dfu-programmer` not
