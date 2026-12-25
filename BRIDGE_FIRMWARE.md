@@ -271,7 +271,7 @@ recovery path. See `docs/suspend_and_hwb_policy.md` (A18) and
                           v                      |
    +---------------------------------------------------------------+
    |  ATmega2560 (IC3, 16 MHz)                                     |
-   |  Serial (USART0): MSP430Prog firmware at 1,000,000 8N1, or    |
+   |  Serial (USART0): MSP430Prog 2560 firmware (custom profile) at 1,000,000 8N1, or |
    |  stock Arduino Mega 2560 serial bootloader at 115200 8N1      |
    |  when bootloader pass-through has pulsed RESET                 |
    +---------------------------------------------------------------+
@@ -996,14 +996,23 @@ the Mega 2560.
 ## 7. Pairing with the ATmega2560 firmware (`src/config.h`)
 
 The pairing settings below belong to the downstream MSP430Prog ATmega2560
-firmware (separate repository, its own `src/config.h`), not to this bridge's
-neutral `BRIDGE_*` macro namespace. `src/config.h` now defaults to:
+firmware (separate repository, its own `src/config.h` and `platformio.ini`),
+not to this bridge's neutral `BRIDGE_*` macro namespace. MSP430Prog provides
+two 16U2-pairing profiles (only those two rates are accepted; `#error` for
+2 Mbaud or anything else):
 
 ```c
-#define MSP430PROG_HOST_BAUD 1000000UL
+#define MSP430PROG_HOST_BAUD_STOCK  460800UL  /* mega2560_stock (default) */
+#define MSP430PROG_HOST_BAUD_CUSTOM 1000000UL /* mega2560_custom */
+#ifndef MSP430PROG_HOST_BAUD
+#define MSP430PROG_HOST_BAUD MSP430PROG_HOST_BAUD_STOCK
+#endif
 ```
 
-* 16U2 probe mode: USART1 `U2X=0, UBRR=0` -> 16 MHz / 16 / 1 = 1,000,000
+* **This custom 1 Mbaud bridge:** build/flash the downstream
+  `pio run -e mega2560_custom` env, which extends `mega2560_stock` and adds
+  `-DMSP430PROG_HOST_BAUD=1000000UL` (`MSP430PROG_HOST_BAUD_CUSTOM`).
+  16U2 probe mode: USART1 `U2X=0, UBRR=0` -> 16 MHz / 16 / 1 = 1,000,000
   baud, 0% error.
 * ATmega2560 Arduino core `Serial.begin(1000000)`: `U2X=1, UBRR=1` ->
   16 MHz / (8 x 2) = 1,000,000 baud, 0% error (verified in
@@ -1012,18 +1021,18 @@ neutral `BRIDGE_*` macro namespace. `src/config.h` now defaults to:
   and stores it as virtual line coding and keeps the UART at 1 Mbaud. No
   OpenOCD line-coding patch is required for the internal link (any ti_fet
   patch series in the `openocd` workstream remains independent).
-* **Stock-16U2 fallback:** if the 16U2 has *not* been reflashed, the stock
-  Arduino bridge runs at the host-requested line coding. Build the 2560
-  firmware with `-DMSP430PROG_HOST_BAUD=460800` (the old default) or
-  `pio run -e mega2560 --build-flags=-DMSP430PROG_HOST_BAUD=460800`; 460800
-  quantises to 500 kbaud on both sides. The TI FET `getCaps` reply reports
-  `MSP430PROG_HOST_BAUD / 100` (10000 for 1 Mbaud), which fits in the 16-bit
-  field.
-* The 2560 itself still flashable through its stock 115200 8N1 serial
-  bootloader via bootloader pass-through. If the 16U2 firmware is reflashed
-  while the 2560 still runs an image built at 460800, either rebuild/reflash
-  the 2560 with the new default or use the old fallback until both sides
-  match.
+* **Stock-16U2 firmware:** `mega2560_stock` is the downstream default; build
+  `pio run -e mega2560_stock` (460800 baud). The stock Arduino bridge follows
+  the host-requested line coding, and 460800 quantises to the same 500 kbaud
+  divisor (`U2X=1, UBRR=3`) on both sides. The TI FET `getCaps` reply reports
+  `MSP430PROG_HOST_BAUD / 100` (10000 for 1 Mbaud, 4608 for 460800), which
+  fits in the 16-bit field.
+* Both downstream envs keep `upload_speed = 115200` and DTR/RTS-safe monitor
+  defaults (`monitor_dtr = 0`, `monitor_rts = 0`); the 2560 itself remains
+  flashable through its stock 115200 8N1 serial bootloader via bootloader
+  pass-through. If the 16U2 firmware is reflashed while the 2560 still runs
+  the `mega2560_stock` image, rebuild/reflash the 2560 with
+  `mega2560_custom` (or return the 16U2 to stock) until both sides match.
 
 ---
 
@@ -1251,8 +1260,9 @@ flashed with the historical pre-rebrand T30 image still reports
   by shorting ICSP1 pin 5-6 (9.2) if the DFU bootloader is still present.
 * The 16U2 runs fine but the 2560 does not answer the host: check that the
   2560 firmware matches the bridge mode: rebuild/reflash the 2560 with the
-  default `MSP430PROG_HOST_BAUD=1000000` for this firmware, or use
-  `-DMSP430PROG_HOST_BAUD=460800` with the stock 16U2 image.
+  downstream `mega2560_custom` profile (`-DMSP430PROG_HOST_BAUD=1000000UL`)
+  for this firmware, or with `mega2560_stock` (default 460800) when using the
+  stock 16U2 image.
 * 2560 unresponsive to uploads: the 2560 bootloader is in the 2560, not the
   16U2; use the 2560's own ICSP header or the RESET-EN/DTR check in the
   bench procedure. If the 16U2 firmware is bad, uploads cannot work because
@@ -1286,10 +1296,9 @@ Restore via ICSP (full, including DFU):
 avrdude -c usbasp -p atmega16u2 -P usb -U flash:w:Arduino-COMBINED-dfu-usbserial-atmega16u2-Mega2560-Rev3.hex:i
 ```
 
-Then rebuild/reflash the 2560 with the stock-bridge baud fallback:
-`pio run -e mega2560 --build-flags=-DMSP430PROG_HOST_BAUD=460800` (or the
-original stock 2560 firmware). Do not use the Uno combined file for a Mega
-2560.
+Then rebuild/reflash the 2560 with the downstream stock-16U2 profile
+`pio run -e mega2560_stock` (default 460800; or the original stock 2560
+firmware). Do not use the Uno combined file for a Mega 2560.
 
 ---
 

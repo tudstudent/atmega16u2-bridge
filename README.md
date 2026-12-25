@@ -48,10 +48,11 @@ keeping Arduino-compatible USB identity and bootloader-upload compatibility.
 bootloader pass-through; the 16U2's 6-pin ICSP header and stock DFU
 bootloader; and GPL-3.0-or-later licensing. **What callers must know:** the
 normal application link is fixed at 1 Mbaud on the wire, so the 2560
-application must use 1 Mbaud (MSP430Prog's 2560 firmware, a downstream
-consumer in a separate repository, defaults to its own
-`MSP430PROG_HOST_BAUD=1000000UL`; fallback for stock 16U2 firmware is
-`-DMSP430PROG_HOST_BAUD=460800`). Host tools that only set a virtual line
+application must use 1 Mbaud (MSP430Prog's ATmega2560 firmware, a downstream
+consumer in a separate repository, defaults to its stock-16U2 profile
+`mega2560_stock` at 460800 baud; the matching profile for this custom
+1 Mbaud bridge is `mega2560_custom`, which adds
+`-DMSP430PROG_HOST_BAUD=1000000UL`). Host tools that only set a virtual line
 coding (e.g. OpenOCD at 460800) can still reach the fixed-rate probe link,
 but generic Arduino serial use at arbitrary baud belongs on the stock
 firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
@@ -284,10 +285,14 @@ firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
   non-compliant USB suspend; A18 HWB/PD7 reset truth with EFUSE `0xF4`
   observed, external/WDT formal check still open).
 - MSP430Prog's ATmega2560 firmware (downstream consumer, separate
-  repository) defaults to its own `MSP430PROG_HOST_BAUD=1000000UL` to match
-  this bridge (stock-16U2 fallback: build with
-  `-DMSP430PROG_HOST_BAUD=460800`). That macro is owned by the downstream
-  MSP430Prog 2560 firmware, not part of this bridge's `BRIDGE_*` namespace.
+  repository) defaults to its stock-16U2 profile `mega2560_stock` at 460800
+  baud; the matching profile for this custom 1 Mbaud bridge is
+  `mega2560_custom`, which passes `-DMSP430PROG_HOST_BAUD=1000000UL`
+  (`MSP430PROG_HOST_BAUD_CUSTOM`). Only those two rates are supported;
+  2 Mbaud and other rates are rejected at compile time. That macro and its
+  env/profile choices are owned by the downstream MSP430Prog 2560 firmware,
+  not part of this bridge's `BRIDGE_*` namespace. (The custom bridge ignores
+  host virtual CDC line coding, so 460800 can still open the bridge.)
 
 ## Structural limitations (summary; details in `BRIDGE_FIRMWARE.md` section 10)
 

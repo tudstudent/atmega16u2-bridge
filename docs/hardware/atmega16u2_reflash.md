@@ -123,8 +123,9 @@ python host/benchmark_bridge.py self-check
 #   8/8 passed; HOST-ONLY simulation only (not hardware evidence)
 
 # 4. External companion application (MSP430Prog repository, NOT this
-#    standalone repository): pio run -e mega2560 -> SUCCESS with
-#    MSP430PROG_HOST_BAUD 1000000UL, RAM ~1545 B, flash ~20314 B
+#    standalone repository): pio run -e mega2560_stock (default, 460800,
+#    stock 16U2) or pio run -e mega2560_custom (1 Mbaud, this bridge);
+#    see MSP430Prog README for current build size evidence
 #    (distinct from the T31 benchmark peer sketch, 10934 B flash / 1792 B RAM)
 ```
 
@@ -283,10 +284,10 @@ s.close()
 
 ## 7. Probe mode checks (default personality)
 
-Setup: 2560 running MSP430Prog built with default
-`MSP430PROG_HOST_BAUD=1000000UL` (1,000,000 8N1 on USART0, PE0/PE1). That
-macro belongs to the downstream MSP430Prog 2560 firmware, not to this
-bridge's neutral `BRIDGE_*` namespace.
+Setup: 2560 running MSP430Prog built with the downstream `mega2560_custom`
+profile (`-DMSP430PROG_HOST_BAUD=1000000UL`; 1,000,000 8N1 on USART0,
+PE0/PE1). That macro and its profile choice belong to the downstream
+MSP430Prog 2560 firmware, not to this bridge's neutral `BRIDGE_*` namespace.
 
 1. **OpenOCD `ti_fet` integration**
    - Connect OpenOCD (with the openocd workstream's ti_fet patches/build)
@@ -455,10 +456,11 @@ Arduino IDE / `avrdude` (`-c wiring`).
   COMBINED hex via ICSP; unplug/replug; the board must enumerate as Arduino
   Mega 2560 (`2341:0042`, product "Arduino Mega 2560"/compatible) with a COM
   port and accept Arduino IDE uploads again.
-- **2560 firmware after stock restore:** rebuild/reflash the 2560 with
-  `-DMSP430PROG_HOST_BAUD=460800` (stock bridge) or restore the stock 2560
-  sketch. With the custom 16U2, rebuild/reflash the 2560 with the default
-  `MSP430PROG_HOST_BAUD=1000000UL`.
+- **2560 firmware after stock restore:** rebuild/reflash the 2560 with the
+  downstream default `pio run -e mega2560_stock` profile (460800, stock
+  bridge) or restore the stock 2560 sketch. With the custom 16U2,
+  rebuild/reflash the 2560 with `pio run -e mega2560_custom`
+  (`-DMSP430PROG_HOST_BAUD=1000000UL`).
 
 ## 10. Bench checklist
 
@@ -469,7 +471,7 @@ and the host OS/browser or driver versions.
 | --- | --- | --- | --- |
 | B1 | Host tests `make -C host-tests` | static OK (device 18 B, config 67 B, 2 interfaces, 3 strings, no serial, DPRAM 160/176); portable 15200 checks, 0 failures; AVR HAL sim 3986 checks, 0 failures | |
 | B2 | Firmware build + size | flash 7642 B (<= 12288; .text ends 0x1DDA), static RAM 393 B (guard 400, 7 B under, 119 B raw stack headroom), DPRAM 160/176 | |
-| B3 | External companion MSP430Prog 2560 build `pio run -e mega2560` (not in this standalone repo) | SUCCESS, RAM ~1545 B, flash ~20314 B (distinct from T31 benchmark peer sketch: 10934 B flash / 1792 B RAM) | |
+| B3 | External companion MSP430Prog 2560 build `pio run -e mega2560_stock` (stock 16U2, 460800) / `pio run -e mega2560_custom` (this bridge, 1 Mbaud); not in this standalone repo | SUCCESS per sibling MSP430Prog README (distinct from T31 benchmark peer sketch: 10934 B flash / 1792 B RAM) | |
 | B4 | Backup stock flash/fuses recorded | files + fuse bytes logged | |
 | B5 | Flash via ICSP with `-D` (or DFU) | verify ok; 0x3000-0x3FFF unchanged | |
 | B6 | Python host tests + self-test | 266 tests OK (206 update16u2 + 60 benchmark); self-test 12/12; benchmark self-check 8/8 (host-only/simulated, not evidence) | |
