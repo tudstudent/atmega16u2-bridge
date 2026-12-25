@@ -328,21 +328,19 @@ firmware. Full technical details are in `BRIDGE_FIRMWARE.md`.
 ## Layout
 
 ```
-firmware/        ATmega16U2 USB CDC <-> USART1 bridge source, Makefile, size guard
-                 (board_profile.h defaults, fw_config.h checks, profiles/
-                 build-time USB identity profiles; output build/atmega16u2_bridge.hex)
-host-tests/      native tests for portable logic (test_usb_cdc.c), bounded AVR
-                 HAL simulation tests (test_avr_hal.c + avr_sim.c/stubs) and
-                 static descriptor check (test_descriptors_static.py)
-host/            update16u2.py (AVRISP mkII/avrdude + DFU), benchmark_bridge.py,
-                 bench_2560/bench_2560.ino, and their tests
-docs/            flashing/recovery bench guides (updating-16u2.md,
-                 hardware/atmega16u2_reflash.md), bench records and summary
-                 (hardware/bench-2026-12-24/README.md) and T20/T21/T22
-                 decision notes
+firmware/           ATmega16U2 USB CDC <-> USART1 bridge source, Makefile, size guard
+                    (board_profile.h defaults, fw_config.h checks, profiles/
+                    USB identity profiles; output build/atmega16u2_bridge.hex)
+host-tests/         native tests for portable logic (test_usb_cdc.c), bounded AVR
+                    HAL simulation tests (test_avr_hal.c + avr_sim.c/stubs), and
+                    static descriptor check (test_descriptors_static.py)
+host/               update16u2.py (AVRISP mkII/avrdude + DFU),
+                    benchmark_bridge.py, bench_2560/bench_2560.ino, and tests
+docs/               updating-16u2.md, hardware/atmega16u2_reflash.md, hardware/
+                    bench-2026-12-24/README.md, and T20/T21/T22 decision notes
 BRIDGE_FIRMWARE.md  firmware design, USB descriptor, protocol, mode-selector,
-                 memory/performance and structural-limitation reference
-HANDOFF.md       project state, workstreams and next steps
+                    memory/performance and structural-limitation reference
+HANDOFF.md          project state, workstreams and next steps
 ```
 
 ## Documentation

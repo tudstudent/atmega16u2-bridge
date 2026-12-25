@@ -251,29 +251,32 @@ recovery path. See `docs/suspend_and_hwb_policy.md` (A18) and
                        |  USB 2.0 full speed, CDC ACM (12 Mbit/s)
                        |  VID 0x2341 PID 0x0042 (default), COM port
                        v
+
    +---------------------------------------------------------------+
-   |  ATmega16U2 (IC4, 16 MHz resonator, 16 KiB flash, 512 B SRAM)  |
+   |  ATmega16U2 (IC4, 16 MHz resonator, 16 KiB flash, 512 B SRAM) |
    |                                                               |
    |   avr_usb.c  -- polled USB device controller (EP0/1/2/3)      |
    |        |            ^                                         |
    |        v            |                                         |
    |   usb_cdc_proto.c (portable: standard + CDC requests, EP0     |
-   |        |            packetiser, bulk IN/OUT rules)             |
-   |        |  mode_sel.c (portable mode rules)   ring.c (portable)  |
-   |        v            v                         v                |
+   |        |            packetiser, bulk IN/OUT rules)            |
+   |        |  mode_sel.c (portable mode rules)  ring.c (portable) |
+   |        v            v                        v                |
    |   avr_uart.c: USART1, 8N1, fixed 1 Mbaud in probe mode,       |
    |               RX ISR ring, TX ISR ring, error/activity flags  |
    |   PD7/DTR output after reset (HWB input sampled at reset)     |
-   |   PD7 --(falling edge on pass-through entry)--> C7            |
-   +----------------------|----------------------|------------------+
-                          | PD3/TXD1 -> 1k RN4B  | PD2/RXD1 <- 1k RN4A
-                          | -> PE0/RXD0          | <- PE1/TXD0
-                          v                      |
+   |   PD7 --(falling edge on pass-through entry)--> C7 -> RESET   |
+   +--------------------|------------------------|-----------------+
+                        |                        ^
+                        | PD3/TXD1 -> 1k RN4B    | PD2/RXD1 <- 1k RN4A
+                        | -> PE0/RXD0            | <- PE1/TXD0
+                        v                        |
    +---------------------------------------------------------------+
    |  ATmega2560 (IC3, 16 MHz)                                     |
-   |  Serial (USART0): MSP430Prog 2560 firmware (custom profile) at 1,000,000 8N1, or |
-   |  stock Arduino Mega 2560 serial bootloader at 115200 8N1      |
-   |  when bootloader pass-through has pulsed RESET                 |
+   |  Serial (USART0): MSP430Prog 2560 firmware (custom profile)   |
+   |  at 1,000,000 8N1, or stock Arduino Mega 2560 serial          |
+   |  bootloader at 115200 8N1 when bootloader pass-through        |
+   |  has pulsed RESET                                             |
    +---------------------------------------------------------------+
 ```
 
